@@ -38,6 +38,9 @@ repositories {
     mavenCentral()
 }
 
+// ミューテーションテスト（PIT）の実行に使う
+val pitest: Configuration = configurations.create("pitest")
+
 dependencies {
     api(libs.jspecify)
 
@@ -49,6 +52,9 @@ dependencies {
     testImplementation(libs.assertj.core)
     testImplementation(libs.archunit)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    "pitest"(libs.pitest.command.line)
+    "pitest"(libs.pitest.junit5.plugin)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -122,6 +128,35 @@ tasks.jacocoTestCoverageVerification {
             }
         }
     }
+}
+
+// ミューテーションテスト（./gradlew pitest）。時間がかかるため check には含めない。
+// PIT を直接実行する（Gradle プラグインは Gradle 11 で削除される API を使うため使わない）。
+tasks.register<JavaExec>("pitest") {
+    group = "verification"
+    description = "ミューテーションテストを実行する（build/reports/pitest）"
+    dependsOn(tasks.testClasses)
+    val main = sourceSets.main.get()
+    val test = sourceSets.test.get()
+    classpath = pitest + test.runtimeClasspath
+    mainClass = "org.pitest.mutationtest.commandline.MutationCoverageReport"
+    val reportDir = layout.buildDirectory.dir("reports/pitest")
+    outputs.dir(reportDir)
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(
+            "--reportDir", reportDir.get().asFile.path,
+            "--targetClasses", "cherry.bizval.*",
+            "--targetTests", "cherry.bizval.*",
+            // 構造の検査は対象外
+            "--excludedTestClasses", "cherry.bizval.ArchitectureTest",
+            "--mutableCodePaths", main.output.classesDirs.files.joinToString(","),
+            "--sourceDirs", main.java.srcDirs.joinToString(","),
+            "--threads", Runtime.getRuntime().availableProcessors().toString(),
+            "--outputFormats", "HTML,XML",
+            "--timestampedReports", "false",
+            "--verbosity", "QUIET_WITH_PROGRESS",
+        )
+    })
 }
 
 tasks.check {

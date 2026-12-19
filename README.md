@@ -54,6 +54,8 @@ for (Order order : orders) {
 
 Java 25。Error Prone と NullAway で静的検査し、ArchUnit で依存（`java..`・`org.jspecify..`・`cherry.bizval..` だけ）を検査する。
 
+ミューテーションテストは `./gradlew pitest`（`build/reports/pitest`）。時間がかかるので `check` には含めず、CI では毎週と手動で実行する。
+
 ## ライセンス
 
 [Apache License 2.0](LICENSE)

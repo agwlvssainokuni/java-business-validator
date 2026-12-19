@@ -95,6 +95,18 @@ class IncludeTest {
     }
 
     @Test
+    void 入れ子の組み込みのIDも重なりを検出する() {
+        ValidationSpec<Item> outer = ValidationSpec.<Item>builder()
+                .include(COMMON)
+                .required(NAME, "outer.name", "必須")
+                .build();
+        assertThatThrownBy(() -> ValidationSpec.<Item>builder().required(CODE, "code.unique", "必須").include(outer))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("ルールの ID が重なっています: code.unique");
+        assertThat(ValidationSpec.<Item>builder().include(outer).build().rules()).extracting(RuleDescriptor::id)
+                .containsExactly("code.required", "code.length", "name.required", "code.unique", "outer.name");
+    }
+
+    @Test
     void 重なりで失敗したら何も加えない() {
         ValidationSpecBuilder<Item> builder = ValidationSpec.<Item>builder().required(NAME, "name.required", "必須");
         assertThatThrownBy(() -> builder.include(COMMON)).isInstanceOf(IllegalArgumentException.class);
