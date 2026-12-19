@@ -44,6 +44,11 @@ public final class ValidationSpec<T> {
         this.nodes = List.copyOf(nodes);
     }
 
+    /** 定義の要素（{@link ValidationSpecBuilder#include} で組み込むため）。 */
+    List<Node<T>> nodes() {
+        return nodes;
+    }
+
     /**
      * 検査の定義を組み立てる Builder を返す。
      *
@@ -83,6 +88,7 @@ public final class ValidationSpec<T> {
                     nested.add(when.description());
                     describe(when.children(), nested, result);
                 }
+                case Node.Group<T> group -> describe(group.children(), conditions, result);
             }
         }
     }

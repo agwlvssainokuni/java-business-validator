@@ -89,6 +89,7 @@ public final class ValidationSession<T> {
                             walk(when.children());
                         }
                     }
+                    case Node.Group<T> group -> walk(group.children());
                 }
             }
         }

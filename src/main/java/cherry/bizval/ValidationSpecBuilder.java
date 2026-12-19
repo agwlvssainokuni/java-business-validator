@@ -143,6 +143,31 @@ public final class ValidationSpecBuilder<T> {
     }
 
     /**
+     * ほかの定義のルールを、この位置に組み込む（共通のルールの再利用）。
+     *
+     * <p>組み込んだルールは、ここで宣言したものとして評価し、{@link ValidationSpec#rules()} にも並ぶ。
+     * 組み込んだルールの ID は、この定義のルールの ID と重なってはならない。
+     * 組み込んだルールは 1 つのまとまりとして扱うので、直後に修飾（{@link #on}・{@link #warning()}・{@link #message(String)}）は付けられない。
+     *
+     * @param spec 組み込む定義
+     * @return この Builder
+     * @throws IllegalArgumentException ルールの ID が重なる場合
+     */
+    public ValidationSpecBuilder<T> include(ValidationSpec<T> spec) {
+        Objects.requireNonNull(spec, "spec");
+        List<String> included = new ArrayList<>();
+        Node.collectIds(spec.nodes(), included);
+        for (String id : included) {
+            if (ids.contains(id)) {
+                throw new IllegalArgumentException("ルールの ID が重なっています: " + id);
+            }
+        }
+        ids.addAll(included);
+        nodes.add(new Node.Group<>(spec.nodes()));
+        return this;
+    }
+
+    /**
      * 直前のルールか {@code when} のまとまりに関わる項目を示す（ルールは {@link #rule} と、キーの関数で作った
      * {@link #unique(String, String, Function)} だけ）。
      *

@@ -19,8 +19,8 @@ package cherry.bizval;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** 検査の定義の要素。ルールか、条件付きのまとまり。 */
-sealed interface Node<T> permits Rule, Node.When {
+/** 検査の定義の要素。ルールか、条件付きのまとまりか、組み込んだ定義のまとまり。 */
+sealed interface Node<T> permits Rule, Node.When, Node.Group {
 
     /**
      * 条件付きのまとまり。条件が成り立つときだけ、中の要素を評価する。
@@ -40,6 +40,34 @@ sealed interface Node<T> permits Rule, Node.When {
 
         When<T> withFields(List<Field<T, ?>> newFields) {
             return new When<>(description, condition, newFields, children);
+        }
+    }
+
+    /**
+     * 組み込んだ定義のまとまり（{@code include}）。中の要素を、その位置で評価する。
+     *
+     * @param children 中の要素
+     */
+    record Group<T>(List<Node<T>> children) implements Node<T> {
+
+        public Group {
+            children = List.copyOf(children);
+        }
+    }
+
+    /**
+     * 要素の中のルールの ID を、宣言した順に集める。
+     *
+     * @param nodes 要素
+     * @param ids ルールの ID を加える先
+     */
+    static <T> void collectIds(List<Node<T>> nodes, List<String> ids) {
+        for (Node<T> node : nodes) {
+            switch (node) {
+                case Rule<T> rule -> ids.add(rule.id);
+                case When<T> when -> collectIds(when.children(), ids);
+                case Group<T> group -> collectIds(group.children(), ids);
+            }
         }
     }
 }
