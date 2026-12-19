@@ -276,6 +276,90 @@ class SpecConformanceTest {
     }
 
     @Nested
+    class whenに関わる項目 {
+
+        final List<String> log = new ArrayList<>();
+
+        final ValidationSpec<Item> spec = ValidationSpec.<Item>builder()
+                .check(CODE, "code", "3 文字であること", c -> c.length() == 3)
+                .when("コードが A で始まる", i -> {
+                    log.add("条件");
+                    return i.code().startsWith("A");
+                }, b -> b
+                        .required(NAME, "name", "必須")
+                        .unique(CODE, "u", "重複しないこと"))
+                .on(CODE)
+                .build();
+
+        @Test
+        void 項目が失敗していれば条件を評価せず中も評価しない() {
+            ValidationSession<Item> session = spec.newSession();
+            assertThat(ids(session.validate(new Item("AB", null, null)))).containsExactly("code");
+            assertThat(log).isEmpty();
+        }
+
+        @Test
+        void 項目の値がnullなら条件を評価せず中も評価しない() {
+            assertThat(spec.newSession().validate(new Item(null, null, null))).isEmpty();
+            assertThat(log).isEmpty();
+        }
+
+        @Test
+        void 項目に問題がなければ条件を評価する() {
+            ValidationSession<Item> session = spec.newSession();
+            assertThat(ids(session.validate(new Item("ABC", null, null)))).containsExactly("name");
+            assertThat(session.validate(new Item("ABC", "N", null))).isEmpty();
+            assertThat(ids(session.validate(new Item("ABC", "N", null)))).containsExactly("u");
+            assertThat(session.validate(new Item("XYZ", null, null))).isEmpty();
+            assertThat(log).hasSize(4);
+        }
+
+        @Test
+        void 警告では条件を評価する() {
+            ValidationSpec<Item> withWarning = ValidationSpec.<Item>builder()
+                    .check(CODE, "code", "3 文字であること", c -> c.length() == 3).warning()
+                    .when("常に", _ -> true, b -> b.required(NAME, "name", "必須")).on(CODE)
+                    .build();
+            assertThat(ids(withWarning.newSession().validate(new Item("AB", null, null))))
+                    .containsExactly("code", "name");
+        }
+
+        @Test
+        void onは置き換え() {
+            ValidationSpec<Item> replaced = ValidationSpec.<Item>builder()
+                    .check(CODE, "code", "3 文字であること", c -> c.length() == 3)
+                    .when("常に", _ -> true, b -> b.required(NAME, "name", "必須")).on(CODE).on()
+                    .build();
+            assertThat(ids(replaced.newSession().validate(new Item("AB", null, null))))
+                    .containsExactly("code", "name");
+        }
+
+        @Test
+        void whenの後の修飾はonだけ() {
+            ValidationSpecBuilder<Item> b = ValidationSpec.<Item>builder()
+                    .when("常に", _ -> true, c -> c.required(NAME, "name", "必須")).on(CODE);
+            assertThatThrownBy(b::warning)
+                    .isInstanceOf(IllegalStateException.class).hasMessage("直前がルールではありません");
+            assertThatThrownBy(() -> b.message("m"))
+                    .isInstanceOf(IllegalStateException.class).hasMessage("直前がルールではありません");
+        }
+
+        @Test
+        void 項目の取り出しの例外() {
+            Field<Item, String> boom = Field.of("boom", "爆発", _ -> {
+                throw new IllegalStateException("boom");
+            });
+            ValidationSpec<Item> failing = ValidationSpec.<Item>builder()
+                    .when("区分が A", _ -> true, b -> b.required(NAME, "name", "必須")).on(boom)
+                    .build();
+            assertThatThrownBy(() -> failing.newSession().validate(new Item(null, null, null)))
+                    .isInstanceOf(ValidationRuleException.class)
+                    .hasMessage("条件「区分が A」の項目の取り出しが例外を投げました")
+                    .hasCauseInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
     class 重複 {
 
         @Test

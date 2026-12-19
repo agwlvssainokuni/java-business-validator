@@ -138,26 +138,33 @@ public final class ValidationSpecBuilder<T> {
         Objects.requireNonNull(condition, "condition");
         ValidationSpecBuilder<T> child = new ValidationSpecBuilder<>(ids);
         body.accept(child);
-        nodes.add(new Node.When<>(description, condition, child.nodes));
+        nodes.add(new Node.When<>(description, condition, List.of(), child.nodes));
         return this;
     }
 
     /**
-     * 直前のルールに関わる項目を示す（{@link #rule} と、キーの関数で作った {@link #unique(String, String, Function)} だけ）。
+     * 直前のルールか {@code when} のまとまりに関わる項目を示す（ルールは {@link #rule} と、キーの関数で作った
+     * {@link #unique(String, String, Function)} だけ）。
+     *
+     * <p>{@code when} では、示した項目のどれかが失敗した項目か、値が {@code null} なら、条件を評価せず、中のまとまりを評価しない。
      *
      * @param fields 関わる項目
      * @return この Builder
-     * @throws IllegalStateException 直前がルールでない、または項目を示せないルールの場合
+     * @throws IllegalStateException 直前がルールでも {@code when} でもない、または項目を示せないルールの場合
      */
     @SafeVarargs
     public final ValidationSpecBuilder<T> on(Field<T, ?>... fields) {
-        Rule<T> last = last();
-        if (!last.fieldsReplaceable) {
-            throw new IllegalStateException("ルール " + last.id + " には on(...) で項目を示せません");
-        }
         List<Field<T, ?>> list = new ArrayList<>(fields.length);
         for (Field<T, ?> field : fields) {
             list.add(field);
+        }
+        if (!nodes.isEmpty() && nodes.getLast() instanceof Node.When<T> when) {
+            nodes.set(nodes.size() - 1, when.withFields(list));
+            return this;
+        }
+        Rule<T> last = last();
+        if (!last.fieldsReplaceable) {
+            throw new IllegalStateException("ルール " + last.id + " には on(...) で項目を示せません");
         }
         return replaceLast(last.withFields(list));
     }

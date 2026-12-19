@@ -110,6 +110,16 @@ public final class ValidationSession<T> {
         }
 
         private boolean test(Node.When<T> when) {
+            if (when.fields().stream().anyMatch(field -> failedFields.contains(field.name()))) {
+                return false;
+            }
+            try {
+                if (when.fields().stream().anyMatch(field -> field.get(target) == null)) {
+                    return false;
+                }
+            } catch (RuntimeException e) {
+                throw new ValidationRuleException("条件「" + when.description() + "」の項目の取り出しが例外を投げました", e);
+            }
             try {
                 return when.condition().test(target);
             } catch (RuntimeException e) {

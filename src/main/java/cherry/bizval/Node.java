@@ -27,12 +27,19 @@ sealed interface Node<T> permits Rule, Node.When {
      *
      * @param description 条件の説明
      * @param condition 条件
+     * @param fields 条件に関わる項目（どれかが失敗した項目か、値が null なら、まとまりを評価しない）
      * @param children 中の要素
      */
-    record When<T>(String description, Predicate<? super T> condition, List<Node<T>> children) implements Node<T> {
+    record When<T>(String description, Predicate<? super T> condition, List<Field<T, ?>> fields,
+            List<Node<T>> children) implements Node<T> {
 
         public When {
+            fields = List.copyOf(fields);
             children = List.copyOf(children);
+        }
+
+        When<T> withFields(List<Field<T, ?>> newFields) {
+            return new When<>(description, condition, newFields, children);
         }
     }
 }
