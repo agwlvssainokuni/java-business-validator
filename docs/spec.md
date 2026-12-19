@@ -207,9 +207,11 @@ public record Violation(String ruleId, List<String> fields, Severity severity, S
 |---|---|---|---|
 | `<V> check(Field<T, V> field, String id, String description, Predicate<? super V> test)` | `CHECK` | `field` | 値が null なら評価しない。`test.test(値)` が false なら違反 |
 | `rule(String id, String description, Predicate<? super T> test)` | `RULE` | 直後の `on(...)` で示す（既定は無し） | 関わる項目のどれかの値が null なら評価しない。`test.test(対象)` が false なら違反 |
+| `<A, B> rule(Field<T, A> first, Field<T, B> second, String id, String description, BiPredicate<? super A, ? super B> test)` | `RULE`（型付き） | `first`・`second`（この順） | どちらかの値が null なら評価しない。`test.test(1 つ目の値, 2 つ目の値)` が false なら違反 |
 | `required(Field<T, ?> field, String id, String description)` | `REQUIRED` | `field` | 値が null なら違反 |
 | `unique(Field<T, ?> field, String id, String description)` | `UNIQUE`（項目） | `field` | キーは項目の値（[8.4](#84-重複のルール)） |
 | `unique(String id, String description, Function<? super T, ?> key)` | `UNIQUE`（キーの関数） | 直後の `on(...)` で示す（既定は無し） | キーは `key.apply(対象)`（[8.4](#84-重複のルール)） |
+| `@SafeVarargs public final unique(String id, String description, Field<T, ?> first, Field<T, ?>... rest)` | `UNIQUE`（項目の組） | `first`・`rest`（この順） | キーは項目の値の組（[8.4](#84-重複のルール)） |
 
 - `description`（ルールの説明）は、メッセージに「条件（説明）」の形で出る。「〜であること」の形で書くことを想定する。
 - 引数の検査：
@@ -222,10 +224,14 @@ public record Violation(String ruleId, List<String> fields, Severity severity, S
   | `description` が空白だけ | `IllegalArgumentException("ルールの説明が空です")` |
   | `check`・`rule` の `test` が null | `NullPointerException("test")` |
   | `unique` の `key` が null | `NullPointerException("key")` |
-  | `field` が null | `NullPointerException` |
+  | 項目の組の `unique` の `first` が null | `NullPointerException("first")` |
+  | 項目の組の `unique` の `rest` の要素が null | `NullPointerException("rest")` |
+  | `field`・型付きの `rule` の `first`・`second` が null | `NullPointerException` |
   | ID が、すでに加えたルール（`when`・`include`・`each` の内外を問わず、同じ定義の中）と重なる | `IllegalArgumentException("ルールの ID が重なっています: " + id)` |
 
-  `id` と `description` の検査は、`check` などの種類ごとの検査（`test`・`key`）のあとに行う。
+  `id` と `description` の検査は、`check` などの種類ごとの検査（`test`・`key`・`first`・`rest`）のあとに行う。
+
+- 型付きの `rule` は、対象全体を受け取る `rule(...).on(first, second)` と同じ評価をするが、条件に null でない型付きの値を渡す（条件の中で `@Nullable` の値を参照しないので、静的検査の警告が出ない）。
 
 ### 7.2 まとまりを加えるメソッド
 
@@ -235,19 +241,23 @@ public record Violation(String ruleId, List<String> fields, Severity severity, S
 | `include(ValidationSpec<T> spec)` | 同じ型の定義のルールを、この位置に組み込む |
 | `<C> include(Field<T, ? extends C> field, ValidationSpec<C> spec)` | 項目の値（部分の対象）を、子の定義で検査する（[8.6](#86-子の対象の検査)） |
 | `<C> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec)` | 明細（子の対象の一覧）の各行を、子の定義で検査する（[8.6](#86-子の対象の検査)） |
+| `<C> include(Field<T, ? extends C> field, ValidationSpec<C> spec, String idPrefix)` | `include(field, spec)` と同じ。子のルールの ID に接頭辞を付ける |
+| `<C> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec, String idPrefix)` | `each(field, spec)` と同じ。子のルールの ID に接頭辞を付ける |
 
 - `when` は、新しい子の Builder を作って `body` に渡し、子に加えたルールのまとまりを、この Builder の末尾に加える。入れ子にできる。子の Builder は、ID の集合をこの Builder と共有する。
 - `include(spec)` は、`spec` のルールを、この位置で宣言したものとして評価する（失敗した項目・重複の状態を共有する）。`rules()` にも、この位置に並ぶ。
-- `include(field, spec)` と `each` は、子の対象を子の定義で検査し、子の違反を親の違反にする。子のルールの ID はそのまま使う。
-- 組み込む定義の ID は、すべて（`when`・`include`・`each` の中も含めて）この定義の ID と重なってはならない。同じ子の定義を 2 か所で組み込むことはできない。
+- `include(field, spec)` と `each` は、子の対象を子の定義で検査し、子の違反を親の違反にする。子のルールの ID は、接頭辞を指定しなければそのまま使い、指定すれば `idPrefix + "." + 子のルールの ID` にする（違反の `ruleId`・`rules()` の `id`・ID の重なりの検査のすべて）。
+- 組み込む定義の ID（接頭辞を付けたあとの ID）は、すべて（`when`・`include`・`each` の中も含めて）この定義の ID と重なってはならない。同じ子の定義を 2 か所で組み込むには、それぞれに違う接頭辞を指定する。
 - 引数の検査：
 
   | 条件 | 例外 |
   |---|---|
   | `when` の `description`・`condition` が null | `NullPointerException("description")`・`NullPointerException("condition")` |
+  | `idPrefix` が null | `NullPointerException("ID の接頭辞")`（`field`・`spec` の検査より先） |
+  | `idPrefix` が空白だけ | `IllegalArgumentException("ID の接頭辞が空です")`（`field`・`spec` の検査より先） |
   | `include`・`each` の `field` が null | `NullPointerException("field")` |
   | `include`・`each` の `spec` が null | `NullPointerException("spec")`（`field` の検査のあと） |
-  | `include(field, spec)` の `spec` のルールの説明（`spec.rules()`）に、種類が `UNIQUE` のものがある | `IllegalArgumentException("項目で組み込む定義に重複のルールがあります: " + id)`（`rules()` の順で最初のもの。ID の重なりの検査より先） |
+  | `include(field, spec)` の `spec` のルールの説明（`spec.rules()`）に、種類が `UNIQUE` のものがある | `IllegalArgumentException("項目で組み込む定義に重複のルールがあります: " + id)`（`rules()` の順で最初のもの。`id` は子の定義の中の ID で、接頭辞は付けない。ID の重なりの検査より先） |
   | 組み込む定義のルールの ID が、すでに加えたルールと重なる | `IllegalArgumentException("ルールの ID が重なっています: " + id)`（組み込む定義の宣言の順で最初のもの） |
 
 - `include`・`each` で例外を投げたときは、何も加えない（ID の集合も変えない）。
@@ -263,7 +273,7 @@ public record Violation(String ruleId, List<String> fields, Severity severity, S
 
 - 「直前の要素」は、この Builder に最後に加えた要素。
 - `on`：直前の要素が `when` のまとまりなら、その条件に関わる項目を置き換える（[8.3](#83-評価の手順)）。ルールなら、そのルールの関わる項目を置き換える。どちらでもない（要素がない、または `include`・`each` のまとまり）なら `IllegalStateException("直前がルールではありません")`。
-- `on` を使えるルールは `rule` と、キーの関数で作った `unique` だけ。ほかのルールでは `IllegalStateException("ルール " + id + " には on(...) で項目を示せません")`。
+- `on` を使えるルールは、対象全体を受け取る `rule` と、キーの関数で作った `unique` だけ（型付きの `rule` と項目の組の `unique` は、項目が決まっているので使えない）。ほかのルールでは `IllegalStateException("ルール " + id + " には on(...) で項目を示せません")`。
 - `warning`・`message`：直前の要素がルールでなければ（要素がない、または `when`・`include`・`each` のまとまり）`IllegalStateException("直前がルールではありません")`。
 - `message` の検査：null なら `NullPointerException("メッセージ")`、空白だけなら `IllegalArgumentException("メッセージが空です")`。
 - `fields` の要素が null なら `NullPointerException`。
@@ -316,7 +326,7 @@ public List<Violation> validate(T target);
    1. ルールの関わる項目のどれかが、この対象の評価の中ですでに「失敗した項目」なら、評価しない。
    2. 種類ごとに判定する（[7.1](#71-ルールを加えるメソッド) の表）。
       - `check`：項目の値が null なら評価しない（違反なし）。
-      - `rule`：関わる項目のどれかの値が null なら評価しない。関わる項目がなければ常に評価する。
+      - `rule`（型付きを含む）：関わる項目のどれかの値が null なら評価しない。関わる項目がなければ常に評価する。
       - `required`：値が null なら違反。
    3. 違反なら、違反を一覧に加える。違反の重さがエラーなら、ルールの関わる項目をすべて「失敗した項目」に加える。警告では加えない。
 4. **キーを覚える。** この対象の違反（子の対象の違反を含む）にエラーが 1 件もなければ（警告だけ、または違反なし）、評価した重複のルールのキー（null でないもの）を、ルールごとにセッションに覚える。
@@ -331,7 +341,7 @@ public List<Violation> validate(T target);
 
 検査した対象の間で、キーが重ならないことを検査する。
 
-- キーは、`unique(Field, ...)` なら項目の値、`unique(id, description, key)` なら `key.apply(対象)`。キーは `equals`・`hashCode` で比べる（複数の項目の組なら `List.of(a, b)` などを返す）。
+- キーは、`unique(Field, ...)` なら項目の値、`unique(id, description, key)` なら `key.apply(対象)`、`unique(id, description, first, rest...)` なら項目の値を項目の順に並べた変更できない `List`（どれかの値が null ならキーは null）。キーは `equals`・`hashCode` で比べる。
 - 評価（[8.3](#83-評価の手順) の 2.）：
   1. ルールの関わる項目のどれかが失敗した項目なら、評価しない。
   2. キーを取り出す。null なら評価しない（覚えもしない）。関わる項目の値が null かどうかは確かめない（`rule` と違う）。
@@ -346,8 +356,8 @@ public List<Violation> validate(T target);
 
 | 起きた場所 | メッセージ |
 |---|---|
-| `check`・`required` の値の取り出しと判定、`rule` の判定、重複のルールのキーの取り出し | `"ルール " + id + " の判定が例外を投げました"` |
-| `rule` の、関わる項目の値の取り出し（null の確認） | `"ルール " + id + " の項目の取り出しが例外を投げました"` |
+| `check`・`required` の値の取り出しと判定、`rule` の判定（型付きの `rule` の値の取り出しを含む）、重複のルールのキーの取り出し（項目の組の値の取り出しを含む） | `"ルール " + id + " の判定が例外を投げました"` |
+| `rule`（型付きを含む）の、関わる項目の値の取り出し（null の確認） | `"ルール " + id + " の項目の取り出しが例外を投げました"` |
 | `when` の、条件に関わる項目の値の取り出し（null の確認） | `"条件「" + description + "」の項目の取り出しが例外を投げました"` |
 | `when` の条件 | `"条件「" + description + "」の判定が例外を投げました"` |
 | `include(field, spec)`・`each` の、子の対象（一覧）の取り出し | `"項目 " + name + " の取り出しが例外を投げました"`（`name` は親の項目名） |
@@ -368,7 +378,8 @@ public List<Violation> validate(T target);
    - **道筋**：部分なら `親の項目名`、明細なら `親の項目名[添字]`（添字は 0 始まり）。
    - `fields`：子の違反の `fields` の各要素を `道筋.子の項目名` にする。子の違反の `fields` が空なら `[道筋]`。
    - `message`：部分なら `親の表示名 + ": " + 子のメッセージ`、明細なら `親の表示名 + " " + (添字 + 1) + " 行目: " + 子のメッセージ`。
-   - `ruleId`・`severity`・`value` は子の違反のまま。
+   - `ruleId`：子の違反の ID。接頭辞を指定していれば `idPrefix + "." + 子の違反の ID`。
+   - `severity`・`value` は子の違反のまま。
 6. 加えた違反にエラーが 1 件でもあれば、親の項目を失敗した項目に加える（子の道筋の項目名は加えない）。
 
 - 子の違反のエラーは親の対象のエラーなので、親の重複のルールのキーを覚えるかどうかにも効く（[8.3](#83-評価の手順) の 4.）。
@@ -391,9 +402,11 @@ public List<Violation> validate(T target);
 | 種類 | 関わる項目あり | 関わる項目なし |
 |---|---|---|
 | `check` | `{表示名}が条件（{説明}）に合いません: {値}` | —（必ず項目がある） |
-| `rule` | `{表示名}が条件（{説明}）に合いません` | `条件（{説明}）に合いません` |
+| `rule`（型付きを含む） | `{表示名}が条件（{説明}）に合いません` | `条件（{説明}）に合いません` |
 | `required` | `{表示名}がありません（{説明}）` | —（必ず項目がある） |
 | 重複 | `{表示名}が条件（{説明}）に合いません: {値}` | `条件（{説明}）に合いません: {値}` |
+
+項目の組の重複の値は、値の組（`List`）を `String.valueOf` で文字列にしたもの（例：`[A, 1]`）。
 
 子の対象の違反では、子のメッセージ（固定のメッセージを含む）の先頭に位置を付ける（[8.6](#86-子の対象の検査)）。
 
@@ -429,7 +442,8 @@ public record RuleDescriptor(String id, RuleKind kind, List<String> fields, List
 - `include(field, spec)`・`each` の子のルールは、その位置に、子の定義の `rules()` の順に並べる。
   - `fields`：子の説明の `fields` の各要素を `親の表示名 + "の" + 子の表示名` にする。空なら `[親の表示名]`。
   - `conditions`：この位置の条件のあとに、子の説明の `conditions` を続ける。
-  - `id`・`kind`・`description`・`severity` は子の説明のまま。
+  - `id`：子の説明の ID。接頭辞を指定していれば `idPrefix + "." + 子の説明の ID`。
+  - `kind`・`description`・`severity` は子の説明のまま。
 - コンストラクタは `fields`・`conditions` を `List.copyOf` で写す。
 - 返す一覧は変更できない。
 - 業務チェックの一覧（設計書・`help` の出力など）を作るために使う。
@@ -478,7 +492,8 @@ public static String markdown(List<RuleDescriptor> rules);
 | メッセージを日本語で固定し、違反に値を持たせる | 習作の範囲では多言語化は不要。メッセージを変えたいときは `message(...)` で固定する。多言語化などで作り直したいときのために、材料（値）を違反に入れる |
 | 子の対象の違反の項目名を `lines[0].itemCode` の形にする | JSON や Bean Validation のプロパティの道筋と同じ形にし、画面の入力の項目に結びつけやすくする。メッセージの行番号は人が読むので 1 始まりにする |
 | 子の重複は親 1 件の中で数える | 「同じ受注の中で商品が重複しない」を自然に書ける。親をまたぐ重複は、親の側の `unique`（キーの関数）で書く |
-| 子のルールの ID をそのまま使う | テストや集計で、子の定義を単独で使うときと同じ ID で照合できる。代わりに、同じ子の定義を 2 か所で組み込めない |
+| 子のルールの ID を既定ではそのまま使い、接頭辞を指定できる | テストや集計で、子の定義を単独で使うときと同じ ID で照合できる。同じ子の定義を 2 か所で組み込むとき（請求先住所と配送先住所など）だけ、接頭辞で ID を分ける |
+| 項目間のルールと項目の組の重複を、項目を並べて書ける | 対象全体を受け取る書き方では、条件やキーの関数の中で `@Nullable` の値を参照することになり、静的検査の警告や、`List.of` に null を渡す誤りを招く。項目を並べれば、null の扱いと関わる項目をフレームワークが決める |
 | 子にエラーがあれば親の項目を失敗した項目にする | 「明細の行数」のような、親の項目に関わる後のルールで、連鎖したエラーを出さない |
 | テストの補助を別の成果物にする | 本体の依存を JDK と JSpecify だけに保つ |
 
@@ -522,6 +537,9 @@ public static String markdown(List<RuleDescriptor> rules);
 | 子の対象の検査（`include(field, spec)`・`each`） | [7.2](#72-まとまりを加えるメソッド)・[8.6](#86-子の対象の検査) |
 | ルールの説明の Markdown の表（`RuleTable`） | [10.2](#102-ruletable) |
 | テストの補助（`cherry.bizval.assertj`） | [14](#14-テストの補助cherrybizvalassertj) |
+| 型付きの値で書く項目間のルール（`rule(first, second, ...)`） | [7.1](#71-ルールを加えるメソッド) |
+| 項目の組の重複（`unique(id, description, first, rest...)`） | [7.1](#71-ルールを加えるメソッド)・[8.4](#84-重複のルール) |
+| 子のルールの ID の接頭辞（`include(field, spec, idPrefix)`・`each(field, spec, idPrefix)`） | [7.2](#72-まとまりを加えるメソッド)・[8.6](#86-子の対象の検査) |
 
 ### 12.3 もとの仕様書からの訂正
 
@@ -543,6 +561,7 @@ public static String markdown(List<RuleDescriptor> rules);
 | `rule` に `on` で 2 項目 | 違反の `fields` が 2 項目（順どおり）。メッセージの表示名が `・` でつながる |
 | `rule` の関わる項目のどれかが null | 評価しない |
 | `rule` に関わる項目がない | メッセージが `条件（{説明}）に合いません` |
+| 型付きの `rule` | 合わなければ違反（`fields` は 2 項目）。どちらかが null なら評価しない。`on` は `IllegalStateException` |
 | `required` の値が null | `{表示名}がありません（{説明}）` |
 
 ### 13.2 失敗した項目
@@ -576,6 +595,7 @@ public static String markdown(List<RuleDescriptor> rules);
 | 重複のルールを先に宣言し、同じ項目のほかのルールでエラー | 重複のルールは評価しない（ほかのルールのあとに評価するため） |
 | キーが null | 評価せず、覚えない |
 | 複数の項目の組のキー（`unique(id, description, key).on(...)`） | 組が同じときだけ違反 |
+| 項目の組の重複（`unique(id, description, first, rest...)`） | 組が同じときだけ違反（値は組の `List`）。どれかが null なら評価せず覚えない |
 | 別のセッション | 覚えたキーを共有しない |
 
 ### 13.5 組み立て
@@ -623,6 +643,7 @@ public static String markdown(List<RuleDescriptor> rules);
 | 親の項目がすでに失敗した項目 | 子を評価しない |
 | 値が null・空の一覧・null の行 | 評価しない・違反なし・その行を飛ばす |
 | 重複のルールを含む定義を `include(field, spec)` | `IllegalArgumentException` |
+| ID の接頭辞 | 違反の ID・ルールの説明の ID が `接頭辞.子の ID`。同じ子の定義を違う接頭辞で 2 か所に組み込める。接頭辞を付けた ID で重なりを検査する |
 
 ### 13.9 アーキテクチャ
 

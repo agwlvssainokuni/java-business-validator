@@ -19,7 +19,7 @@ static final Field<Order, String> ORIGINAL_NO = Field.of("originalNo", "元受�
 
 ValidationSpec<Order> spec = ValidationSpec.<Order>builder()
         .check(ORDER_DATE, "order-date.not-future", "業務日付以前であること", d -> !d.isAfter(businessDate))
-        .rule("period.order", "開始日が終了日以前であること", o -> !o.from().isAfter(o.to())).on(FROM, TO)
+        .rule(FROM, TO, "period.order", "開始日が終了日以前であること", (from, to) -> !from.isAfter(to))
         .when("区分が返品", o -> o.kind() == Kind.RETURN, b -> b
                 .required(ORIGINAL_NO, "original-no.required", "返品なら元受注番号が必須"))
         .unique(ORDER_NO, "order-no.unique", "ファイル内で重複しないこと")
@@ -48,6 +48,7 @@ for (Order order : orders) {
 - `include(spec)`：同じ型の定義のルールを、その位置に組み込む。
 - `include(ADDRESS, addressSpec)`：項目の値（部分の対象）を、その型の定義で検査する。違反の項目名は `address.zip`、メッセージは `住所: …`。
 - `each(LINES, lineSpec)`：明細の各行を、子の定義で検査する。違反の項目名は `lines[0].itemCode`（添字は 0 始まり）、メッセージは `明細 1 行目: …`。子の重複のルールは親 1 件の中で数える。
+- `include(BILLING, addressSpec, "billing")` のように ID の接頭辞を指定すると、子のルールの ID が `billing.…` になり、同じ子の定義を複数の項目に組み込める。
 
 子のどこかにエラーがあれば、親の項目（`address`・`lines`）を失敗した項目にする。
 

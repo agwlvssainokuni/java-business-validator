@@ -2,6 +2,12 @@
 
 ## 未リリース
 
+### 機能
+
+- 2 つの項目の関係を、型付きの値で書くルール：`rule(first, second, id, description, (a, b) -> ...)`。どちらかが null なら評価しない
+- 項目の組の重複を、項目を並べて書くルール：`unique(id, description, first, rest...)`。キーは値の組の `List`。どれかが null なら評価しない
+- 子の定義を組み込むときの ID の接頭辞：`include(field, spec, idPrefix)`・`each(field, spec, idPrefix)`。同じ子の定義を複数の項目に組み込める
+
 ### 付属
 
 - ユーザーガイド（`docs/user-guide.md`）

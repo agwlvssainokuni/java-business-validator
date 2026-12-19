@@ -90,7 +90,7 @@ ValidationSpec<Order> spec = ValidationSpec.<Order>builder()
         .check(ORDER_DATE, "order-date.not-future", "業務日付以前であること", d -> !d.isAfter(businessDate))
         .check(AMOUNT, "amount.positive", "正の数であること", a -> a.signum() > 0)
         .check(CUSTOMER, "customer.exists", "登録済みの顧客であること", customers::contains)
-        .rule("period.order", "開始日が終了日以前であること", o -> !o.from().isAfter(o.to())).on(FROM, TO)
+        .rule(FROM, TO, "period.order", "開始日が終了日以前であること", (from, to) -> !from.isAfter(to))
         .unique(ORDER_NO, "order-no.unique", "ファイル内で重複しないこと")
         .build();
 ```
@@ -156,24 +156,29 @@ Web の画面と結びつけるなら、名前を入力の項目名（フォー�
 | メソッド | 用途 | 評価しないとき |
 | --- | --- | --- |
 | `check(項目, ID, 説明, 値の条件)` | 1 項目の値の検査 | 値が `null` |
-| `rule(ID, 説明, 対象の条件).on(項目...)` | 項目間の関係など、対象全体の検査 | `on` で示した項目のどれかの値が `null` |
+| `rule(項目1, 項目2, ID, 説明, (値1, 値2) -> 条件)` | 2 つの項目の関係 | どちらかの値が `null` |
+| `rule(ID, 説明, 対象の条件).on(項目...)` | 3 つ以上の項目の関係など、対象全体の検査 | `on` で示した項目のどれかの値が `null` |
 | `required(項目, ID, 説明)` | 値があること | — |
 | `unique(項目, ID, 説明)` | 検査した対象の間で、項目の値が重ならないこと | 値が `null` |
-| `unique(ID, 説明, キーの関数).on(項目...)` | 複数の項目の組などのキーが重ならないこと | キーが `null` |
+| `unique(ID, 説明, 項目1, 項目2...)` | 項目の値の組が重ならないこと | どれかの値が `null` |
+| `unique(ID, 説明, キーの関数).on(項目...)` | 加工した値など、任意のキーが重ならないこと | キーが `null` |
 
 ```java
 .check(CUSTOMER, "customer.exists", "登録済みの顧客であること", customers::contains)
-.rule("period.order", "開始日が終了日以前であること", o -> !o.from().isAfter(o.to())).on(FROM, TO)
+.rule(FROM, TO, "period.order", "開始日が終了日以前であること", (from, to) -> !from.isAfter(to))
+.rule("amount.sum", "小計と税額の和が合計であること",
+        o -> o.subtotal().add(o.tax()).equals(o.total())).on(SUBTOTAL, TAX, TOTAL)
 .required(NOTE, "note.required", "区分が B なら備考が必須")
 .unique(ORDER_NO, "order-no.unique", "ファイル内で重複しないこと")
-.unique("customer-date.unique", "顧客と受注日の組が重複しないこと",
-        o -> List.of(o.customerCode(), o.orderDate())).on(CUSTOMER, ORDER_DATE)
+.unique("customer-date.unique", "顧客と受注日の組が重複しないこと", CUSTOMER, ORDER_DATE)
 ```
 
 - **ID** は定義の中で一意にします（`when` や組み込みの中も含めて）。試験や集計はこの ID で照合します。`項目.観点` の形（`amount.positive`）にすると読みやすくなります。
 - **説明** はメッセージに「条件（説明）」の形で出ます。「〜であること」の形で書くと、メッセージが自然になります。
 - 値が `null` の項目のルールは評価しません。必須かどうかは `required`（または単項目の検査）で確かめます。そのため `check` の条件の中では、値が `null` でないものとして書けます。
-- `rule` で `on` を省くと、関わる項目のないルールになります（常に評価し、違反の `fields` は空）。`on` で項目を示すと、その項目が `null` のときに評価しなくなり、違反を項目に結びつけられます。
+- 2 つの項目の関係は、項目を並べる `rule(項目1, 項目2, …)` で書くのがおすすめです。条件には `null` でない値が型付きで渡るので、`@Nullable` の値を参照する静的検査（NullAway など）の警告が出ません。
+- 対象全体を受け取る `rule` で `on` を省くと、関わる項目のないルールになります（常に評価し、違反の `fields` は空）。`on` で項目を示すと、その項目が `null` のときに評価しなくなり、違反を項目に結びつけられます。
+- 項目の組の重複は、項目を並べる `unique(ID, 説明, 項目1, 項目2…)` で書くのがおすすめです。キー（と違反の値）は値の組の `List` で、どれかが `null` なら評価しません。
 
 ### 6.2 修飾
 
@@ -252,7 +257,7 @@ static ValidationSpec<Order> spec(LocalDate businessDate, Set<String> customers)
 
 - 重複を数えるのは、**エラーなしで検査を終えた対象のキーだけ**です。先に来た対象が別の理由でエラーなら、後に来た同じキーの対象は重複になりません（その対象を登録できるようにするため）。
 - 警告だけの対象のキーは覚えます。
-- キーは `equals`・`hashCode` で比べます。複数の項目の組なら `List.of(a, b)` などを返します。
+- キーは `equals`・`hashCode` で比べます。項目の組なら `unique(ID, 説明, 項目1, 項目2…)` を使います。
 - セッションどうしは独立しています。別のセッションとは、覚えたキーを共有しません。
 
 | 順 | 受注番号 | ほかのエラー | 結果 |
@@ -365,21 +370,19 @@ ValidationSpec<Order> spec = ValidationSpec.<Order>builder()
 
 部分の対象は親 1 件につき 1 つなので、重複のルールを含む定義は組み込めません。
 
-### 10.4 注意
+### 10.4 ルールの ID と接頭辞
 
-- 子のルールの ID はそのまま使います。親の定義の ID と重なると、組み立てのときに `IllegalArgumentException` になります。
-- そのため、**同じ子の定義を 2 か所で組み込むことはできません**（請求先住所と配送先住所に同じ住所の定義を使うなど）。ID が重なるので、ID を変えた定義を 2 つ作ってください（定義を作るメソッドに ID の接頭辞を渡すなど）。
+子のルールの ID は、そのまま使います。親の定義の ID と重なると、組み立てのときに `IllegalArgumentException` になります。
+
+同じ子の定義を 2 か所で組み込む（請求先住所と配送先住所に同じ住所の定義を使うなど）と ID が重なるので、3 つ目の引数に ID の接頭辞を指定します。子のルールの ID が `接頭辞.ID` になります。
 
 ```java
-static ValidationSpec<Address> address(String prefix) {
-    return ValidationSpec.<Address>builder()
-            .check(ZIP, prefix + ".zip.format", "7 桁であること", z -> z.matches("\\d{7}"))
-            .build();
-}
-
-.include(BILLING, address("billing"))
-.include(SHIPPING, address("shipping"))
+.include(BILLING, ADDRESS_SPEC, "billing")     // billing.zip.format など
+.include(SHIPPING, ADDRESS_SPEC, "shipping")   // shipping.zip.format など
+.each(LINES, LINE, "lines")                    // lines.item.required など
 ```
+
+接頭辞は、違反の `ruleId`、ルールの説明（`rules()`）の `id`、ID の重なりの検査のすべてに付きます。
 
 ## 11. バッチと Web での使い方
 
@@ -400,9 +403,9 @@ static ValidationSpec<Address> address(String prefix) {
 | 例外 | 原因 |
 | --- | --- |
 | `IllegalArgumentException("ルールの ID が重なっています: …")` | ID が、すでに加えたルール（`when`・組み込みの中を含む）と重なる |
-| `IllegalArgumentException("ルールの ID が空です")` など | ID・説明・メッセージが空白だけ |
+| `IllegalArgumentException("ルールの ID が空です")` など | ID・説明・メッセージ・ID の接頭辞が空白だけ |
 | `IllegalStateException("直前がルールではありません")` | 修飾の前にルールがない、または直前が `when`・`include`・`each`（`when` の直後の `on` は可） |
-| `IllegalStateException("ルール … には on(...) で項目を示せません")` | `check`・`required`・項目の `unique` に `on` を付けた |
+| `IllegalStateException("ルール … には on(...) で項目を示せません")` | 項目が決まっているルール（`check`・`required`・項目を並べる `rule`・`unique`）に `on` を付けた |
 | `IllegalArgumentException("項目で組み込む定義に重複のルールがあります: …")` | `include(項目, 定義)` の定義に `unique` がある |
 
 ### 12.2 評価のとき
@@ -488,12 +491,12 @@ void 前月の受注は警告だけ() {
 | 期待した違反が出ない | 同じ項目の前のルールがエラーになっていないか（[8.1](#81-失敗した項目)）。値が `null` ではないか（`null` ならルールを評価しない）。`when` の条件や `on` の項目を確かめる |
 | 2 件目でも重複にならない | 1 件目が別の理由でエラーになっていないか（エラーの対象のキーは覚えない）。セッションを対象ごとに作り直していないか |
 | Web で重複を検出できない | セッションは要求ごとに作るので、要求をまたいだ重複は検出できない。DB の一意制約か、登録済みのキーを見る `check` を使う |
-| `rule` の条件で `NullPointerException` から `ValidationRuleException` になる | 条件で使う項目を `on(...)` で示していない。示した項目が `null` なら評価しなくなる |
-| `unique` のキーの関数で `ValidationRuleException` になる | `List.of(...)` に `null` を渡している（`List.of` は `null` を受け付けない）。項目が `null` のときは `null` を返してキーにしない、または `Arrays.asList(...)` を使う |
-| `ルールの ID が重なっています` | 同じ ID を 2 回使っている。`include`・`each` で組み込んだ定義の ID も含む。同じ子の定義を 2 か所で使うときは [10.4](#104-注意) |
+| `rule` の条件で `NullPointerException` から `ValidationRuleException` になる | 条件で使う項目を `on(...)` で示していない。示した項目が `null` なら評価しなくなる。2 項目なら、項目を並べる `rule(項目1, 項目2, …)` を使う |
+| `unique` のキーの関数で `ValidationRuleException` になる | `List.of(...)` に `null` を渡している（`List.of` は `null` を受け付けない）。項目の組なら、項目を並べる `unique(ID, 説明, 項目1, 項目2…)` を使う |
+| `ルールの ID が重なっています` | 同じ ID を 2 回使っている。`include`・`each` で組み込んだ定義の ID も含む。同じ子の定義を 2 か所で使うときは、ID の接頭辞を指定する（[10.4](#104-ルールの-id-と接頭辞)） |
 | `直前がルールではありません` | `warning()`・`message(...)` を `when`・`include`・`each` の直後に付けた。修飾は中のルールに付ける |
 | `ルール … には on(...) で項目を示せません` | `check`・`required`・項目の `unique` は項目が決まっている。項目間の関係なら `rule(...).on(...)` を使う |
-| NullAway などで、`rule` の条件の中の `@Nullable` の値の参照を警告される | `on(...)` で示した項目は `null` でないときだけ評価されるが、静的検査には伝わらない。`Objects.requireNonNull` を挟むか、警告を抑止する |
+| NullAway などで、`rule` の条件の中の `@Nullable` の値の参照を警告される | `on(...)` で示した項目は `null` でないときだけ評価されるが、静的検査には伝わらない。2 項目なら項目を並べる `rule(項目1, 項目2, …)` を使う。3 項目以上なら `Objects.requireNonNull` を挟むか、警告を抑止する |
 
 ## 16. 対象外のこと
 
