@@ -30,18 +30,6 @@ import org.jspecify.annotations.Nullable;
  */
 final class Rule<T> implements Node<T> {
 
-    /** ルールの種類。 */
-    enum Kind {
-        /** 1 項目の値の検査。値が null なら評価しない。 */
-        CHECK,
-        /** 対象全体の検査（項目間の関係など）。関わる項目のどれかの値が null なら評価しない。 */
-        RULE,
-        /** 値があること。 */
-        REQUIRED,
-        /** 検査した対象の間で、キーが重ならないこと。 */
-        UNIQUE,
-    }
-
     /** 判定の結果。 */
     record Outcome(boolean passed, @Nullable Object value) {
 
@@ -54,7 +42,7 @@ final class Rule<T> implements Node<T> {
 
     final String id;
     final String description;
-    final Kind kind;
+    final RuleKind kind;
     final List<Field<T, ?>> fields;
     final Severity severity;
     final @Nullable String message;
@@ -66,7 +54,7 @@ final class Rule<T> implements Node<T> {
     private Rule(
             String id,
             String description,
-            Kind kind,
+            RuleKind kind,
             List<Field<T, ?>> fields,
             Severity severity,
             @Nullable String message,
@@ -92,7 +80,7 @@ final class Rule<T> implements Node<T> {
 
     static <T, V> Rule<T> check(Field<T, V> field, String id, String description, Predicate<? super V> test) {
         Objects.requireNonNull(test, "test");
-        return new Rule<>(id, description, Kind.CHECK, List.of(field), Severity.ERROR, null, target -> {
+        return new Rule<>(id, description, RuleKind.CHECK, List.of(field), Severity.ERROR, null, target -> {
             V value = field.get(target);
             if (value == null) {
                 return Outcome.PASS;
@@ -103,23 +91,23 @@ final class Rule<T> implements Node<T> {
 
     static <T> Rule<T> rule(String id, String description, Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
-        return new Rule<>(id, description, Kind.RULE, List.of(), Severity.ERROR, null,
+        return new Rule<>(id, description, RuleKind.RULE, List.of(), Severity.ERROR, null,
                 target -> test.test(target) ? Outcome.PASS : Outcome.fail(null), true);
     }
 
     static <T> Rule<T> required(Field<T, ?> field, String id, String description) {
-        return new Rule<>(id, description, Kind.REQUIRED, List.of(field), Severity.ERROR, null,
+        return new Rule<>(id, description, RuleKind.REQUIRED, List.of(field), Severity.ERROR, null,
                 target -> field.get(target) == null ? Outcome.fail(null) : Outcome.PASS, false);
     }
 
     static <T> Rule<T> unique(Field<T, ?> field, String id, String description) {
-        return new Rule<>(id, description, Kind.UNIQUE, List.of(field), Severity.ERROR, null,
+        return new Rule<>(id, description, RuleKind.UNIQUE, List.of(field), Severity.ERROR, null,
                 target -> Outcome.fail(field.get(target)), false);
     }
 
     static <T> Rule<T> unique(String id, String description, Function<? super T, ?> key) {
         Objects.requireNonNull(key, "key");
-        return new Rule<>(id, description, Kind.UNIQUE, List.of(), Severity.ERROR, null,
+        return new Rule<>(id, description, RuleKind.UNIQUE, List.of(), Severity.ERROR, null,
                 target -> Outcome.fail(key.apply(target)), true);
     }
 
@@ -173,6 +161,6 @@ final class Rule<T> implements Node<T> {
     }
 
     RuleDescriptor describe(List<String> conditions) {
-        return new RuleDescriptor(id, fields.stream().map(Field::label).toList(), conditions, description, severity);
+        return new RuleDescriptor(id, kind, fields.stream().map(Field::label).toList(), conditions, description, severity);
     }
 }

@@ -22,13 +22,14 @@ import java.util.List;
  * ルールの説明。{@link ValidationSpec#rules()} が返す（業務チェックの一覧を作るため）。
  *
  * @param id ルールの ID
+ * @param kind ルールの種類
  * @param fields 関わる項目の表示名
  * @param conditions ルールを評価する条件（{@code when} の説明。外側から順に。条件がなければ空）
  * @param description ルールの説明
  * @param severity 重さ
  */
 public record RuleDescriptor(
-        String id, List<String> fields, List<String> conditions, String description, Severity severity) {
+        String id, RuleKind kind, List<String> fields, List<String> conditions, String description, Severity severity) {
 
     /** 説明を作る。 */
     public RuleDescriptor {

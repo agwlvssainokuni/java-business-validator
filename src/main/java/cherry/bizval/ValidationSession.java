@@ -82,7 +82,7 @@ public final class ValidationSession<T> {
         void walk(List<Node<T>> children) {
             for (Node<T> node : children) {
                 switch (node) {
-                    case Rule<T> rule when rule.kind == Rule.Kind.UNIQUE -> uniques.add(rule);
+                    case Rule<T> rule when rule.kind == RuleKind.UNIQUE -> uniques.add(rule);
                     case Rule<T> rule -> evaluate(rule);
                     case Node.When<T> when -> {
                         if (test(when)) {
@@ -131,7 +131,7 @@ public final class ValidationSession<T> {
             if (skipped(rule)) {
                 return;
             }
-            if (rule.kind == Rule.Kind.RULE && rule.anyFieldNull(target)) {
+            if (rule.kind == RuleKind.RULE && rule.anyFieldNull(target)) {
                 return;
             }
             Rule.Outcome outcome = rule.probe(target);

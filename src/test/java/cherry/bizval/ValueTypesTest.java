@@ -119,7 +119,7 @@ class ValueTypesTest {
         void 一覧は写す() {
             List<String> fields = new ArrayList<>(List.of("コード"));
             List<String> conditions = new ArrayList<>(List.of("条件"));
-            RuleDescriptor descriptor = new RuleDescriptor("r", fields, conditions, "説明", Severity.ERROR);
+            RuleDescriptor descriptor = new RuleDescriptor("r", RuleKind.RULE, fields, conditions, "説明", Severity.ERROR);
             fields.clear();
             conditions.clear();
             assertThat(descriptor.fields()).containsExactly("コード");

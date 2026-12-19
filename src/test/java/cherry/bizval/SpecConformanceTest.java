@@ -195,9 +195,9 @@ class SpecConformanceTest {
                     .required(NAME, "n", "必須")
                     .build();
             assertThat(spec.rules()).containsExactly(
-                    new RuleDescriptor("u", List.of("コード"), List.of(), "重複しないこと", Severity.ERROR),
-                    new RuleDescriptor("k", List.of("コード", "名前"), List.of("外", "内"), "組が重複しないこと", Severity.ERROR),
-                    new RuleDescriptor("n", List.of("名前"), List.of(), "必須", Severity.ERROR));
+                    new RuleDescriptor("u", RuleKind.UNIQUE, List.of("コード"), List.of(), "重複しないこと", Severity.ERROR),
+                    new RuleDescriptor("k", RuleKind.UNIQUE, List.of("コード", "名前"), List.of("外", "内"), "組が重複しないこと", Severity.ERROR),
+                    new RuleDescriptor("n", RuleKind.REQUIRED, List.of("名前"), List.of(), "必須", Severity.ERROR));
         }
     }
 

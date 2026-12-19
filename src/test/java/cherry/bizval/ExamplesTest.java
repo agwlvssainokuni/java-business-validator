@@ -97,7 +97,7 @@ class ExamplesTest {
                 "order-date.not-future", "order-date.within-year", "order-date.current-month", "amount.positive",
                 "customer.exists", "period.order", "original-no.required", "order-no.not-registered",
                 "order-no.unique");
-        assertThat(rules.get(6)).isEqualTo(new RuleDescriptor("original-no.required", List.of("元受注番号"),
+        assertThat(rules.get(6)).isEqualTo(new RuleDescriptor("original-no.required", RuleKind.REQUIRED, List.of("元受注番号"),
                 List.of("区分が返品"), "返品なら元受注番号が必須", Severity.ERROR));
     }
 }

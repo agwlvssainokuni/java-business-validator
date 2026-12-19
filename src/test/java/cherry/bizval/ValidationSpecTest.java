@@ -305,9 +305,9 @@ class ValidationSpecTest {
                 .rule("period.order", "開始日が終了日以前であること", _ -> true).on(FROM, TO)
                 .build();
         assertThat(spec.rules()).containsExactly(
-                new RuleDescriptor("code.length", List.of("コード"), List.of(), "3 文字であること", Severity.ERROR),
-                new RuleDescriptor("note.required", List.of("備考"), List.of("区分が B"), "備考が必須", Severity.WARNING),
-                new RuleDescriptor("period.order", List.of("開始日", "終了日"), List.of(), "開始日が終了日以前であること",
+                new RuleDescriptor("code.length", RuleKind.CHECK, List.of("コード"), List.of(), "3 文字であること", Severity.ERROR),
+                new RuleDescriptor("note.required", RuleKind.REQUIRED, List.of("備考"), List.of("区分が B"), "備考が必須", Severity.WARNING),
+                new RuleDescriptor("period.order", RuleKind.RULE, List.of("開始日", "終了日"), List.of(), "開始日が終了日以前であること",
                         Severity.ERROR));
     }
 }
