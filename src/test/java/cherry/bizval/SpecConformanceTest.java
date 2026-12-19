@@ -173,7 +173,7 @@ class SpecConformanceTest {
             ValidationSpec<Item> spec = b.build();
             b.warning().message("変えた").required(NAME, "n", "必須");
             assertThat(spec.newSession().validate(new Item("A", null, null)))
-                    .containsExactly(new Violation("c", List.of("code"), Severity.ERROR, "コードが条件（説明）に合いません: A"));
+                    .containsExactly(new Violation("c", List.of("code"), Severity.ERROR, "コードが条件（説明）に合いません: A", "A"));
             assertThat(spec.rules()).extracting(RuleDescriptor::id).containsExactly("c");
         }
 
@@ -306,7 +306,7 @@ class SpecConformanceTest {
             ValidationSession<Item> session = spec.newSession();
             session.validate(new Item("A", "N", null));
             assertThat(session.validate(new Item("B", "N", null)))
-                    .containsExactly(new Violation("u", List.of(), Severity.ERROR, "条件（名前が重複しないこと）に合いません: N"));
+                    .containsExactly(new Violation("u", List.of(), Severity.ERROR, "条件（名前が重複しないこと）に合いません: N", "N"));
         }
 
         @Test
@@ -356,6 +356,40 @@ class SpecConformanceTest {
             ValidationSession<Item> session = spec.newSession();
             session.validate(new Item("X", null, "A"));
             assertThat(ids(session.validate(new Item("X", null, "A")))).containsExactly("u1");
+        }
+    }
+
+    @Nested
+    class 違反の値 {
+
+        @Test
+        void checkは項目の値で固定のメッセージでも持つ() {
+            ValidationSpec<Item> spec = ValidationSpec.<Item>builder()
+                    .check(CODE, "c", "説明", _ -> false).message("固定")
+                    .build();
+            assertThat(spec.newSession().validate(new Item("AB", null, null)))
+                    .extracting(Violation::value).containsExactly("AB");
+        }
+
+        @Test
+        void 重複はキー() {
+            ValidationSpec<Item> spec = ValidationSpec.<Item>builder()
+                    .unique("k", "組が重複しないこと", i -> List.of(i.code(), i.name())).on(CODE, NAME)
+                    .build();
+            ValidationSession<Item> session = spec.newSession();
+            session.validate(new Item("A", "B", null));
+            assertThat(session.validate(new Item("A", "B", null)))
+                    .extracting(Violation::value).containsExactly(List.of("A", "B"));
+        }
+
+        @Test
+        void ruleとrequiredはnull() {
+            ValidationSpec<Item> spec = ValidationSpec.<Item>builder()
+                    .required(CODE, "req", "必須")
+                    .rule("r", "説明", _ -> false)
+                    .build();
+            assertThat(spec.newSession().validate(new Item(null, null, null)))
+                    .extracting(Violation::value).containsExactly(null, null);
         }
     }
 

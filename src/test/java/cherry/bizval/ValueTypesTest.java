@@ -80,6 +80,15 @@ class ValueTypesTest {
         }
 
         @Test
+        void 値を持つ違反と持たない違反() {
+            Violation withValue = new Violation("r", List.of("a"), Severity.ERROR, "m", 42);
+            assertThat(withValue.value()).isEqualTo(42);
+            assertThat(new Violation("r", List.of("a"), Severity.ERROR, "m"))
+                    .isEqualTo(new Violation("r", List.of("a"), Severity.ERROR, "m", null))
+                    .isNotEqualTo(withValue);
+        }
+
+        @Test
         void 項目名は写す() {
             List<String> fields = new ArrayList<>(List.of("a"));
             Violation violation = new Violation("r", fields, Severity.ERROR, "m");

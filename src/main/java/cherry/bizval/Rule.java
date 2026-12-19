@@ -156,7 +156,7 @@ final class Rule<T> implements Node<T> {
 
     /** 違反を作る。 */
     Violation violation(@Nullable Object value) {
-        return new Violation(id, fields.stream().map(Field::name).toList(), severity, message(value));
+        return new Violation(id, fields.stream().map(Field::name).toList(), severity, message(value), value);
     }
 
     private String message(@Nullable Object value) {

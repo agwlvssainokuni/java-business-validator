@@ -18,6 +18,7 @@ package cherry.bizval;
 
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 違反。
@@ -28,8 +29,10 @@ import java.util.Objects;
  * @param fields 違反に関わる項目名（項目に結びつかないルールでは空）
  * @param severity 重さ
  * @param message メッセージ
+ * @param value 違反の値（{@code check} は項目の値、重複のルールはキー。ほかのルールでは {@code null}）。
+ *     呼び出し側でメッセージを作り直す（多言語化など）ための材料
  */
-public record Violation(String ruleId, List<String> fields, Severity severity, String message) {
+public record Violation(String ruleId, List<String> fields, Severity severity, String message, @Nullable Object value) {
 
     /** 違反を作る。 */
     public Violation {
@@ -37,6 +40,18 @@ public record Violation(String ruleId, List<String> fields, Severity severity, S
         fields = List.copyOf(fields);
         Objects.requireNonNull(severity, "severity");
         Objects.requireNonNull(message, "message");
+    }
+
+    /**
+     * 値を持たない違反を作る（単項目の検査の結果を変換するときなど）。
+     *
+     * @param ruleId ルールの ID
+     * @param fields 違反に関わる項目名
+     * @param severity 重さ
+     * @param message メッセージ
+     */
+    public Violation(String ruleId, List<String> fields, Severity severity, String message) {
+        this(ruleId, fields, severity, message, null);
     }
 
     /**

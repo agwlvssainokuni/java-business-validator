@@ -63,7 +63,7 @@ class ValidationSpecTest {
         void failsWithDefaultMessage() {
             List<Violation> violations = spec.newSession().validate(item("AB"));
             assertThat(violations).containsExactly(
-                    new Violation("code.length", List.of("code"), Severity.ERROR, "コードが条件（3 文字であること）に合いません: AB"));
+                    new Violation("code.length", List.of("code"), Severity.ERROR, "コードが条件（3 文字であること）に合いません: AB", "AB"));
         }
 
         @Test
@@ -178,7 +178,7 @@ class ValidationSpecTest {
             ValidationSession<Item> session = spec.newSession();
             assertThat(session.validate(item("A"))).isEmpty();
             assertThat(session.validate(item("A"))).containsExactly(
-                    new Violation("code.unique", List.of("code"), Severity.ERROR, "コードが条件（重複しないこと）に合いません: A"));
+                    new Violation("code.unique", List.of("code"), Severity.ERROR, "コードが条件（重複しないこと）に合いません: A", "A"));
             assertThat(session.validate(item("B"))).isEmpty();
         }
 
