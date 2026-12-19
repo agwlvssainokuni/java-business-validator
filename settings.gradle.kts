@@ -15,3 +15,7 @@
  */
 
 rootProject.name = "business-validator"
+
+// AssertJ で違反を照合するテストの補助（本体の依存を JDK と JSpecify だけに保つため分ける）
+include("assertj")
+project(":assertj").name = "business-validator-assertj"

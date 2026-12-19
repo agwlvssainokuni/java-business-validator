@@ -54,6 +54,19 @@ for (Order order : orders) {
 
 `spec.rules()` でルールの説明（ID・種類・項目・条件・説明・重さ）を宣言した順に得られる。`RuleTable.markdown(spec.rules())` で Markdown の表にできる。
 
+## テストの補助
+
+サブプロジェクト `business-validator-assertj`（`assertj/`、パッケージ `cherry.bizval.assertj`）は、違反をルールの ID で照合する AssertJ の補助。本体の依存を JDK と JSpecify だけに保つため分けている。
+
+```java
+import static cherry.bizval.assertj.ViolationAssertions.assertThatViolations;
+
+assertThatViolations(session.validate(order))
+        .containsExactlyRuleIds("order-date.not-future", "amount.positive")
+        .violation("amount.positive").isError().hasFields("amount").hasValue(BigDecimal.ZERO);
+assertThatViolations(session.validate(other)).hasNoErrors().warnings().containsExactlyRuleIds("order-date.current-month");
+```
+
 ## ビルド
 
 ```sh
