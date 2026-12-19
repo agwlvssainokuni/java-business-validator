@@ -57,10 +57,10 @@ JAR だけを取得した場合は、依存ライブラリをアプリケーシ�
 
 ```kotlin
 dependencies {
-    implementation(files("libs/business-validator-0.0.0.jar"))
+    implementation(files("libs/business-validator-0.0.1.jar"))
     implementation("org.jspecify:jspecify:1.0.1")
 
-    testImplementation(files("libs/business-validator-assertj-0.0.0.jar"))
+    testImplementation(files("libs/business-validator-assertj-0.0.1.jar"))
     testImplementation("org.assertj:assertj-core:3.27.7")
 }
 ```
