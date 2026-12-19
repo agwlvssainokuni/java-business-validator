@@ -28,6 +28,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("NonAsciiCharacters") // 試験メソッド名に日本語を使う
 class ViolationAssertionsTest {
 
     record Item(@Nullable String code, @Nullable String name) {}
@@ -60,7 +61,7 @@ class ViolationAssertionsTest {
         assertThatViolations(violations).warnings().hasNoViolations();
         assertThatViolations(violations).violation("code.length")
                 .hasRuleId("code.length").hasFields("code").isError().hasSeverity(Severity.ERROR)
-                .hasValue("ab").hasMessage("コードが条件（3 文字であること）に合いません: ab");
+                .hasMessage("コードが条件（3 文字であること）に合いません: ab").hasValue("ab").isError();
         assertThatViolations(violations).violation("name.required").hasValue(null);
         assertThatViolation(new Violation("w", List.of(), Severity.WARNING, "m")).isWarning().hasFields();
     }

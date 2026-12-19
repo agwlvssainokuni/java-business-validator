@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> 検査の対象の型
  */
+@SuppressWarnings("NullableProblems") // 項目の一覧の受け渡しを IntelliJ が誤検知する（NullAway の JSpecify モードでは問題ない）
 final class Rule<T> implements Node<T> {
 
     /** 判定の結果。 */

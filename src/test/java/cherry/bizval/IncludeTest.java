@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** 定義の組み込み（{@link ValidationSpecBuilder#include}）。 */
+@SuppressWarnings("NonAsciiCharacters") // 試験メソッド名に日本語を使う
 class IncludeTest {
 
     record Item(@Nullable String code, @Nullable String name) {}
@@ -32,7 +33,7 @@ class IncludeTest {
     static final Field<Item, String> CODE = Field.of("code", "コード", Item::code);
     static final Field<Item, String> NAME = Field.of("name", "名前", Item::name);
 
-    @SuppressWarnings("NullAway") // code は on(CODE) で null でないときだけ条件を評価する
+    @SuppressWarnings({"NullAway", "DataFlowIssue"}) // code は on(CODE) で null でないときだけ条件を評価する
     static final ValidationSpec<Item> COMMON = ValidationSpec.<Item>builder()
             .required(CODE, "code.required", "必須")
             .check(CODE, "code.length", "3 文字であること", c -> c.length() == 3)
@@ -116,7 +117,7 @@ class IncludeTest {
     }
 
     @Test
-    @SuppressWarnings("NullAway") // null を渡したときの例外を確かめるため
+    @SuppressWarnings({"NullAway", "DataFlowIssue"}) // null を渡したときの例外を確かめるため
     void 組み込みの後の修飾とnull() {
         ValidationSpecBuilder<Item> builder = ValidationSpec.<Item>builder().include(COMMON);
         assertThatThrownBy(builder::warning)

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** 仕様書の振る舞い（組み立ての検査・評価の手順・例外・メッセージ）。{@link ValidationSpecTest} を補う。 */
-@SuppressWarnings("NullAway") // null を渡したときの例外を確かめるため
+@SuppressWarnings({"NullAway", "DataFlowIssue", "NonAsciiCharacters"}) // null を渡したときの例外を確かめるため。試験メソッド名に日本語を使う
 class SpecConformanceTest {
 
     record Item(@Nullable String code, @Nullable String name, @Nullable String kind) {}
@@ -70,7 +70,7 @@ class SpecConformanceTest {
         void 項目がnull() {
             assertThatThrownBy(() -> b.check(null, "a", "説明", _ -> true)).isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> b.required(null, "b", "説明")).isInstanceOf(NullPointerException.class);
-            assertThatThrownBy(() -> b.unique((Field<Item, ?>) null, "c", "説明"))
+            assertThatThrownBy(() -> b.unique(null, "c", "説明"))
                     .isInstanceOf(NullPointerException.class);
         }
 

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** 子の対象の検査（{@code each} と、項目を指定した {@code include}）。 */
-@SuppressWarnings("NullAway") // null を渡したときの例外を確かめるため
+@SuppressWarnings({"NullAway", "DataFlowIssue", "NonAsciiCharacters"}) // null を渡したときの例外を確かめるため。試験メソッド名に日本語を使う
 class NestedTest {
 
     record Line(@Nullable String itemCode, int quantity) {}

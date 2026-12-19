@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** 値の型（{@link Field}・{@link Violation}・{@link RuleDescriptor}）。 */
-@SuppressWarnings("NullAway") // null を渡したときの例外を確かめるため
+@SuppressWarnings({"NullAway", "DataFlowIssue", "NullableProblems", "NonAsciiCharacters"}) // null を渡したときの例外を確かめるため。試験メソッド名に日本語を使う
 class ValueTypesTest {
 
     @Nested

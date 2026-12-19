@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /** 検査の定義の要素。ルールか、条件付きのまとまりか、組み込んだ定義のまとまりか、子の対象の検査。 */
+@SuppressWarnings("unused") // T は要素が検査する対象の型。permits の型どうしを結びつける
 sealed interface Node<T> permits Rule, Node.When, Node.Group, Nested {
 
     /**
@@ -38,6 +39,7 @@ sealed interface Node<T> permits Rule, Node.When, Node.Group, Nested {
             children = List.copyOf(children);
         }
 
+        @SuppressWarnings("NullableProblems") // 項目の一覧の受け渡しを IntelliJ が誤検知する（NullAway の JSpecify モードでは問題ない）
         When<T> withFields(List<Field<T, ?>> newFields) {
             return new When<>(description, condition, newFields, children);
         }

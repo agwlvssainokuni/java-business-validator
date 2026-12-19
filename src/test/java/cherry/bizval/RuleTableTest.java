@@ -22,6 +22,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("NonAsciiCharacters") // 試験メソッド名に日本語を使う
 class RuleTableTest {
 
     record Item(@Nullable String code, @Nullable String name) {}

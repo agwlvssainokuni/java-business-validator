@@ -29,6 +29,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 /** 依存関係の規則。 */
+@SuppressWarnings("NonAsciiCharacters") // 試験メソッド名に日本語を使う
 class ArchitectureTest {
 
     private static final String ROOT = "cherry.bizval";

@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** 仕様書の付録 A（使い方の例）。 */
+@SuppressWarnings("NonAsciiCharacters") // 試験メソッド名に日本語を使う
 class ExamplesTest {
 
     enum Kind { NORMAL, RETURN }
@@ -42,7 +43,7 @@ class ExamplesTest {
     static final Field<Order, LocalDate> FROM = Field.of("from", "開始日", Order::from);
     static final Field<Order, LocalDate> TO = Field.of("to", "終了日", Order::to);
 
-    @SuppressWarnings("NullAway") // from・to は on(FROM, TO) で null でないときだけ評価される
+    @SuppressWarnings({"NullAway", "DataFlowIssue", "SameParameterValue"}) // 仕様書の例と同じ形にする。from・to は on(FROM, TO) で null でないときだけ評価される
     static ValidationSpec<Order> spec(LocalDate businessDate, Set<String> customers, Set<String> registered) {
         return ValidationSpec.<Order>builder()
                 .check(ORDER_DATE, "order-date.not-future", "業務日付以前であること", d -> !d.isAfter(businessDate))
@@ -63,20 +64,20 @@ class ExamplesTest {
 
     static final LocalDate TODAY = LocalDate.of(2026, 12, 20);
 
-    static Order order(String no, LocalDate date, Kind kind, @Nullable String originalNo) {
-        return new Order(no, date, "C001", kind, BigDecimal.TEN, originalNo, null, null);
+    static Order order(String no, LocalDate date, Kind kind) {
+        return new Order(no, date, "C001", kind, BigDecimal.TEN, null, null, null);
     }
 
     @Test
     void バッチでNGの行を飛ばして処理する() {
         ValidationSession<Order> session = spec(TODAY, Set.of("C001"), Set.of("R001")).newSession();
         List<Order> orders = List.of(
-                order("A001", TODAY, Kind.NORMAL, null),
-                order("A002", TODAY.plusDays(1), Kind.NORMAL, null),
-                order("A003", LocalDate.of(2026, 11, 30), Kind.NORMAL, null),
-                order("A004", TODAY, Kind.RETURN, null),
-                order("A001", TODAY, Kind.NORMAL, null),
-                order("R001", TODAY, Kind.NORMAL, null));
+                order("A001", TODAY, Kind.NORMAL),
+                order("A002", TODAY.plusDays(1), Kind.NORMAL),
+                order("A003", LocalDate.of(2026, 11, 30), Kind.NORMAL),
+                order("A004", TODAY, Kind.RETURN),
+                order("A001", TODAY, Kind.NORMAL),
+                order("R001", TODAY, Kind.NORMAL));
         List<List<String>> results = orders.stream()
                 .map(o -> session.validate(o).stream().map(v -> v.severity() + ":" + v.ruleId()).toList())
                 .toList();

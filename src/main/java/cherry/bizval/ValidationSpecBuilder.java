@@ -133,6 +133,7 @@ public final class ValidationSpecBuilder<T> {
      * @param body まとまりの中のルールを加える処理
      * @return この Builder
      */
+    @SuppressWarnings("NullableProblems") // 項目の一覧の受け渡しを IntelliJ が誤検知する（NullAway の JSpecify モードでは問題ない）
     public ValidationSpecBuilder<T> when(
             String description, Predicate<? super T> condition, Consumer<ValidationSpecBuilder<T>> body) {
         Objects.requireNonNull(description, "description");
@@ -218,7 +219,9 @@ public final class ValidationSpecBuilder<T> {
      * @throws IllegalStateException 直前がルールでも {@code when} でもない、または項目を示せないルールの場合
      */
     @SafeVarargs
+    @SuppressWarnings({"NullableProblems", "ManualArrayToCollectionCopy", "UseBulkOperation"}) // 項目の一覧の受け渡しを IntelliJ が誤検知する（NullAway の JSpecify モードでは問題ない）。写し方は下のコメント
     public final ValidationSpecBuilder<T> on(Field<T, ?>... fields) {
+        // 可変引数の配列をほかのメソッドに渡すと javac が警告する（-Xlint:varargs）ので、1 つずつ写す
         List<Field<T, ?>> list = new ArrayList<>(fields.length);
         for (Field<T, ?> field : fields) {
             list.add(field);

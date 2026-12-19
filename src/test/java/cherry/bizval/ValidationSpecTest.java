@@ -108,7 +108,7 @@ class ValidationSpecTest {
     }
 
     @Nested
-    @SuppressWarnings("NullAway") // from・to は on(FROM, TO) で null でないときだけ評価される
+    @SuppressWarnings({"NullAway", "DataFlowIssue"}) // from・to は on(FROM, TO) で null でないときだけ評価される
     class CrossFieldRule {
 
         final ValidationSpec<Item> spec = ValidationSpec.<Item>builder()
@@ -222,6 +222,7 @@ class ValidationSpecTest {
         }
 
         @Test
+        @SuppressWarnings("DataFlowIssue") // code・from は null でない対象だけを検査する
         void compositeKey() {
             ValidationSpec<Item> composite = ValidationSpec.<Item>builder()
                     .unique("code-from.unique", "コードと開始日の組が重複しないこと", i -> List.of(i.code(), i.from()))
