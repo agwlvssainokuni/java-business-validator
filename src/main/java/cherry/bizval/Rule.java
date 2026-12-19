@@ -16,6 +16,7 @@
 
 package cherry.bizval;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiPredicate;
@@ -122,6 +123,20 @@ final class Rule<T> implements Node<T> {
         Objects.requireNonNull(key, "key");
         return new Rule<>(id, description, RuleKind.UNIQUE, List.of(), Severity.ERROR, null,
                 target -> Outcome.fail(key.apply(target)), true);
+    }
+
+    static <T> Rule<T> unique(String id, String description, List<Field<T, ?>> fields) {
+        return new Rule<>(id, description, RuleKind.UNIQUE, fields, Severity.ERROR, null, target -> {
+            List<Object> key = new ArrayList<>(fields.size());
+            for (Field<T, ?> field : fields) {
+                Object value = field.get(target);
+                if (value == null) {
+                    return Outcome.fail(null);
+                }
+                key.add(value);
+            }
+            return Outcome.fail(List.copyOf(key));
+        }, false);
     }
 
     Rule<T> withFields(List<Field<T, ?>> newFields) {

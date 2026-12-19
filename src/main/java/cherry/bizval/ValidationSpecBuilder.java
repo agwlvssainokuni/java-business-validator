@@ -151,6 +151,36 @@ public final class ValidationSpecBuilder<T> {
     }
 
     /**
+     * 検査した対象の間で、項目の値の組が重ならないことを検査するルールを加える。関わる項目は並べた項目（この順）。
+     *
+     * <pre>{@code
+     * .unique("customer-date.unique", "顧客と受注日の組が重複しないこと", CUSTOMER, ORDER_DATE)
+     * }</pre>
+     *
+     * <p>キーは項目の値の組（{@link List}。違反の値もこの組）。どれかの値が {@code null} なら評価しない（覚えもしない）。
+     * 項目が決まっているので、{@link #on} は付けられない。
+     *
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @param first 1 つ目の項目
+     * @param rest 2 つ目以降の項目
+     * @return この Builder
+     * @see #unique(String, String, Function)
+     */
+    @SafeVarargs
+    @SuppressWarnings({"NullableProblems", "ManualArrayToCollectionCopy", "UseBulkOperation"}) // on(...) と同じ
+    public final ValidationSpecBuilder<T> unique(String id, String description, Field<T, ?> first, Field<T, ?>... rest) {
+        Objects.requireNonNull(first, "first");
+        // 可変引数の配列をほかのメソッドに渡すと javac が警告する（-Xlint:varargs）ので、1 つずつ写す
+        List<Field<T, ?>> fields = new ArrayList<>(rest.length + 1);
+        fields.add(first);
+        for (Field<T, ?> field : rest) {
+            fields.add(Objects.requireNonNull(field, "rest"));
+        }
+        return add(Rule.unique(id, description, fields));
+    }
+
+    /**
      * 条件が成り立つときだけ評価するルールのまとまりを加える。
      *
      * @param description 条件の説明
