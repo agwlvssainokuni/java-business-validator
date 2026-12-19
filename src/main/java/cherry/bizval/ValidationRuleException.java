@@ -1,0 +1,32 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.bizval;
+
+import java.io.Serial;
+
+/**
+ * ルールの判定や条件が例外を投げた（プログラムの誤り）。データの誤り（違反）とは区別する。
+ */
+public final class ValidationRuleException extends RuntimeException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    ValidationRuleException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}

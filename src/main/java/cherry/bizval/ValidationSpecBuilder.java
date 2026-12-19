@@ -1,0 +1,214 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.bizval;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/**
+ * 検査の定義（{@link ValidationSpec}）を組み立てる。
+ *
+ * <p>ルールは宣言した順に評価する。修飾（{@link #on}・{@link #warning()}・{@link #message(String)}）は、直前に加えたルールにかかる。
+ *
+ * <pre>{@code
+ * ValidationSpec<Trade> spec = ValidationSpec.<Trade>builder()
+ *         .check(TRADE_DATE, "trade-date.workday", "営業日であること", bizcal::isWorkday)
+ *         .rule("period.order", "開始日が終了日以前であること", t -> !t.from().isAfter(t.to())).on(FROM, TO)
+ *         .when("区分が返品", t -> t.kind() == Kind.RETURN, b -> b
+ *                 .required(ORIGINAL_NO, "return.original-no", "返品なら元伝票番号が必須"))
+ *         .check(TRADE_DATE, "trade-date.current-month", "当月であること", ...).warning()
+ *         .unique(TRADE_NO, "trade-no.unique", "ファイル内で重複しないこと")
+ *         .build();
+ * }</pre>
+ *
+ * @param <T> 検査の対象の型
+ */
+public final class ValidationSpecBuilder<T> {
+
+    /** ルールの ID（入れ子の {@code when} の中と共有して、重なりを検出する）。 */
+    private final Set<String> ids;
+    private final List<Node<T>> nodes = new ArrayList<>();
+
+    ValidationSpecBuilder() {
+        this(new HashSet<>());
+    }
+
+    private ValidationSpecBuilder(Set<String> ids) {
+        this.ids = ids;
+    }
+
+    /**
+     * 1 項目の値を検査するルールを加える。値が {@code null} なら評価しない。
+     *
+     * @param field 項目
+     * @param id ルールの ID
+     * @param description ルールの説明（メッセージに出す。「〜であること」の形で書く）
+     * @param test 値が条件に合うか
+     * @param <V> 値の型
+     * @return この Builder
+     */
+    public <V> ValidationSpecBuilder<T> check(Field<T, V> field, String id, String description, Predicate<? super V> test) {
+        return add(Rule.check(field, id, description, test));
+    }
+
+    /**
+     * 対象全体を検査するルール（項目間の関係など）を加える。関わる項目は直後の {@link #on} で示す。
+     * 関わる項目のどれかの値が {@code null} なら評価しない。
+     *
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @param test 対象が条件に合うか
+     * @return この Builder
+     */
+    public ValidationSpecBuilder<T> rule(String id, String description, Predicate<? super T> test) {
+        return add(Rule.rule(id, description, test));
+    }
+
+    /**
+     * 値があることを検査するルールを加える（業務で決まる必須。条件付きの必須は {@link #when} の中で使う）。
+     *
+     * @param field 項目
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @return この Builder
+     */
+    public ValidationSpecBuilder<T> required(Field<T, ?> field, String id, String description) {
+        return add(Rule.required(field, id, description));
+    }
+
+    /**
+     * 検査した対象の間で、項目の値が重ならないことを検査するルールを加える。
+     *
+     * <p>重複の判定に使うのは、エラーなしで検査を終えた対象の値だけ（先に来た対象が別の理由でエラーなら、後の対象は重複にしない）。
+     * 重複のルールは、ほかのルールのあとに評価する。値が {@code null} なら評価しない。
+     *
+     * @param field 項目
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @return この Builder
+     */
+    public ValidationSpecBuilder<T> unique(Field<T, ?> field, String id, String description) {
+        return add(Rule.unique(field, id, description));
+    }
+
+    /**
+     * 検査した対象の間で、キーが重ならないことを検査するルールを加える（複数の項目の組など）。関わる項目は直後の {@link #on} で示す。
+     *
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @param key 対象からキーを取り出す関数（{@code equals} で比べる。{@code null} なら評価しない）
+     * @return この Builder
+     * @see #unique(Field, String, String)
+     */
+    public ValidationSpecBuilder<T> unique(String id, String description, Function<? super T, ?> key) {
+        return add(Rule.unique(id, description, key));
+    }
+
+    /**
+     * 条件が成り立つときだけ評価するルールのまとまりを加える。
+     *
+     * @param description 条件の説明
+     * @param condition 条件
+     * @param body まとまりの中のルールを加える処理
+     * @return この Builder
+     */
+    public ValidationSpecBuilder<T> when(
+            String description, Predicate<? super T> condition, Consumer<ValidationSpecBuilder<T>> body) {
+        Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(condition, "condition");
+        ValidationSpecBuilder<T> child = new ValidationSpecBuilder<>(ids);
+        body.accept(child);
+        nodes.add(new Node.When<>(description, condition, child.nodes));
+        return this;
+    }
+
+    /**
+     * 直前のルールに関わる項目を示す（{@link #rule} と、キーの関数で作った {@link #unique(String, String, Function)} だけ）。
+     *
+     * @param fields 関わる項目
+     * @return この Builder
+     * @throws IllegalStateException 直前がルールでない、または項目を示せないルールの場合
+     */
+    @SafeVarargs
+    public final ValidationSpecBuilder<T> on(Field<T, ?>... fields) {
+        Rule<T> last = last();
+        if (!last.fieldsReplaceable) {
+            throw new IllegalStateException("ルール " + last.id + " には on(...) で項目を示せません");
+        }
+        List<Field<T, ?>> list = new ArrayList<>(fields.length);
+        for (Field<T, ?> field : fields) {
+            list.add(field);
+        }
+        return replaceLast(last.withFields(list));
+    }
+
+    /**
+     * 直前のルールを警告にする。警告の対象は処理する。
+     *
+     * @return この Builder
+     * @throws IllegalStateException 直前がルールでない場合
+     */
+    public ValidationSpecBuilder<T> warning() {
+        return replaceLast(last().withSeverity(Severity.WARNING));
+    }
+
+    /**
+     * 直前のルールのメッセージを指定する（既定は、項目の表示名と説明から作る）。
+     *
+     * @param message メッセージ
+     * @return この Builder
+     * @throws IllegalStateException 直前がルールでない場合
+     */
+    public ValidationSpecBuilder<T> message(String message) {
+        return replaceLast(last().withMessage(message));
+    }
+
+    /**
+     * 検査の定義を作る。
+     *
+     * @return 検査の定義
+     */
+    public ValidationSpec<T> build() {
+        return new ValidationSpec<>(nodes);
+    }
+
+    private ValidationSpecBuilder<T> add(Rule<T> rule) {
+        if (!ids.add(rule.id)) {
+            throw new IllegalArgumentException("ルールの ID が重なっています: " + rule.id);
+        }
+        nodes.add(rule);
+        return this;
+    }
+
+    private Rule<T> last() {
+        if (nodes.isEmpty() || !(nodes.getLast() instanceof Rule<T> rule)) {
+            throw new IllegalStateException("直前がルールではありません");
+        }
+        return rule;
+    }
+
+    private ValidationSpecBuilder<T> replaceLast(Rule<T> rule) {
+        nodes.set(nodes.size() - 1, rule);
+        return this;
+    }
+}
