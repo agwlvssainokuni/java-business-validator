@@ -19,8 +19,8 @@ package cherry.bizval;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** 検査の定義の要素。ルールか、条件付きのまとまりか、組み込んだ定義のまとまり。 */
-sealed interface Node<T> permits Rule, Node.When, Node.Group {
+/** 検査の定義の要素。ルールか、条件付きのまとまりか、組み込んだ定義のまとまりか、子の対象の検査。 */
+sealed interface Node<T> permits Rule, Node.When, Node.Group, Nested {
 
     /**
      * 条件付きのまとまり。条件が成り立つときだけ、中の要素を評価する。
@@ -67,6 +67,7 @@ sealed interface Node<T> permits Rule, Node.When, Node.Group {
                 case Rule<T> rule -> ids.add(rule.id);
                 case When<T> when -> collectIds(when.children(), ids);
                 case Group<T> group -> collectIds(group.children(), ids);
+                case Nested<T, ?> nested -> nested.spec.rules().forEach(rule -> ids.add(rule.id()));
             }
         }
     }

@@ -89,6 +89,7 @@ public final class ValidationSpec<T> {
                     describe(when.children(), nested, result);
                 }
                 case Node.Group<T> group -> describe(group.children(), conditions, result);
+                case Nested<T, ?> nested -> result.addAll(nested.describe(conditions));
             }
         }
     }

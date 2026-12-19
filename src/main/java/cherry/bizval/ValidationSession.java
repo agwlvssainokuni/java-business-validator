@@ -90,6 +90,7 @@ public final class ValidationSession<T> {
                         }
                     }
                     case Node.Group<T> group -> walk(group.children());
+                    case Nested<T, ?> nested -> evaluate(nested);
                 }
             }
         }
@@ -138,6 +139,17 @@ public final class ValidationSession<T> {
             Rule.Outcome outcome = rule.probe(target);
             if (!outcome.passed()) {
                 report(rule, outcome.value());
+            }
+        }
+
+        private void evaluate(Nested<T, ?> nested) {
+            if (failedFields.contains(nested.field.name())) {
+                return;
+            }
+            List<Violation> found = nested.validate(target);
+            violations.addAll(found);
+            if (Violation.hasErrors(found)) {
+                failedFields.add(nested.field.name());
             }
         }
 

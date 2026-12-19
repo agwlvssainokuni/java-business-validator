@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 検査の定義（{@link ValidationSpec}）を組み立てる。
@@ -155,16 +156,55 @@ public final class ValidationSpecBuilder<T> {
      */
     public ValidationSpecBuilder<T> include(ValidationSpec<T> spec) {
         Objects.requireNonNull(spec, "spec");
-        List<String> included = new ArrayList<>();
-        Node.collectIds(spec.nodes(), included);
-        for (String id : included) {
-            if (ids.contains(id)) {
-                throw new IllegalArgumentException("ルールの ID が重なっています: " + id);
+        return addAll(spec.nodes(), new Node.Group<>(spec.nodes()));
+    }
+
+    /**
+     * 項目の値（部分の対象）を、その型の定義で検査する（住所など、複数の対象に共通する部分の再利用）。
+     *
+     * <p>値が {@code null}、または項目がすでに失敗した項目なら評価しない。部分の違反は、項目名を
+     * {@code 項目名.部分の項目名}、メッセージを {@code 表示名: 部分のメッセージ} にして返す
+     * （部分のルールに項目がなければ、項目名は {@code 項目名}）。部分にエラーがあれば、項目を失敗した項目にする。
+     * 部分の対象は親 1 件につき 1 つなので、重複のルールを含む定義は組み込めない。
+     *
+     * @param field 部分の対象を取り出す項目
+     * @param spec 部分の定義
+     * @param <C> 部分の対象の型
+     * @return この Builder
+     * @throws IllegalArgumentException ルールの ID が重なる、または定義に重複のルールがある場合
+     */
+    public <C> ValidationSpecBuilder<T> include(Field<T, ? extends C> field, ValidationSpec<C> spec) {
+        Objects.requireNonNull(field, "field");
+        Objects.requireNonNull(spec, "spec");
+        for (RuleDescriptor rule : spec.rules()) {
+            if (rule.kind() == RuleKind.UNIQUE) {
+                throw new IllegalArgumentException("項目で組み込む定義に重複のルールがあります: " + rule.id());
             }
         }
-        ids.addAll(included);
-        nodes.add(new Node.Group<>(spec.nodes()));
-        return this;
+        Nested<T, C> nested = Nested.part(field, spec);
+        return addAll(List.of(nested), nested);
+    }
+
+    /**
+     * 明細（子の対象の一覧）の各行を、子の定義で検査する。
+     *
+     * <p>一覧が {@code null}、または項目がすでに失敗した項目なら評価しない（{@code null} の行は飛ばす）。
+     * 親の対象 1 件ごとに子のセッションを作るので、子の重複のルールは親 1 件の中で数える。
+     * 子の違反は、項目名を {@code 項目名[添字].子の項目名}（添字は 0 始まり）、メッセージを
+     * {@code 表示名 n 行目: 子のメッセージ}（n は 1 始まり）にして返す（子のルールに項目がなければ、項目名は
+     * {@code 項目名[添字]}）。どれかの行にエラーがあれば、項目を失敗した項目にする。
+     *
+     * @param field 明細の一覧を取り出す項目
+     * @param spec 子の定義
+     * @param <C> 子の対象の型
+     * @return この Builder
+     * @throws IllegalArgumentException ルールの ID が重なる場合
+     */
+    public <C> ValidationSpecBuilder<T> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec) {
+        Objects.requireNonNull(field, "field");
+        Objects.requireNonNull(spec, "spec");
+        Nested<T, C> nested = Nested.each(field, spec);
+        return addAll(List.of(nested), nested);
     }
 
     /**
@@ -222,6 +262,20 @@ public final class ValidationSpecBuilder<T> {
      */
     public ValidationSpec<T> build() {
         return new ValidationSpec<>(nodes);
+    }
+
+    /** 要素の中のルールの ID を確かめてから、要素を加える。ID が重なれば何も加えない。 */
+    private ValidationSpecBuilder<T> addAll(List<Node<T>> contents, Node<T> node) {
+        List<String> included = new ArrayList<>();
+        Node.collectIds(contents, included);
+        for (String id : included) {
+            if (ids.contains(id)) {
+                throw new IllegalArgumentException("ルールの ID が重なっています: " + id);
+            }
+        }
+        ids.addAll(included);
+        nodes.add(node);
+        return this;
     }
 
     private ValidationSpecBuilder<T> add(Rule<T> rule) {
