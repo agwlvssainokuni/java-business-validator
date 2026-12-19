@@ -1,6 +1,7 @@
 # business-validator
 
 業務上の検査（項目の値の条件、項目間の関係、条件付きの必須、対象の間の重複）を、宣言的に書いて評価するための小さなフレームワーク。
+仕様は [docs/spec.md](docs/spec.md)。
 
 - 検査の定義（`ValidationSpec<T>`）を Builder で組み立てる。定義は不変で、共有してよい。
 - 1 回の実行ごとにセッション（`ValidationSession<T>`）を作り、対象を 1 件ずつ検査して、違反の一覧（`List<Violation>`）を得る。
