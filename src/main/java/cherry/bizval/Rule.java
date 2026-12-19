@@ -18,6 +18,7 @@ package cherry.bizval;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -94,6 +95,17 @@ final class Rule<T> implements Node<T> {
         Objects.requireNonNull(test, "test");
         return new Rule<>(id, description, RuleKind.RULE, List.of(), Severity.ERROR, null,
                 target -> test.test(target) ? Outcome.PASS : Outcome.fail(null), true);
+    }
+
+    static <T, A, B> Rule<T> rule(Field<T, A> first, Field<T, B> second, String id, String description,
+            BiPredicate<? super A, ? super B> test) {
+        Objects.requireNonNull(test, "test");
+        return new Rule<>(id, description, RuleKind.RULE, List.of(first, second), Severity.ERROR, null, target -> {
+            // 値が null なら評価しない（セッションが先に確かめる）
+            A a = Objects.requireNonNull(first.get(target));
+            B b = Objects.requireNonNull(second.get(target));
+            return test.test(a, b) ? Outcome.PASS : Outcome.fail(null);
+        }, false);
     }
 
     static <T> Rule<T> required(Field<T, ?> field, String id, String description) {

@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -83,6 +84,30 @@ public final class ValidationSpecBuilder<T> {
      */
     public ValidationSpecBuilder<T> rule(String id, String description, Predicate<? super T> test) {
         return add(Rule.rule(id, description, test));
+    }
+
+    /**
+     * 2 つの項目の関係を検査するルールを加える。関わる項目は {@code first}・{@code second}（この順）。
+     * どちらかの値が {@code null} なら評価しない。条件には、{@code null} でない値を渡す。
+     *
+     * <pre>{@code
+     * .rule(FROM, TO, "period.order", "開始日が終了日以前であること", (from, to) -> !from.isAfter(to))
+     * }</pre>
+     *
+     * <p>種類は {@link RuleKind#RULE}。項目が決まっているので、{@link #on} は付けられない。
+     *
+     * @param first 1 つ目の項目
+     * @param second 2 つ目の項目
+     * @param id ルールの ID
+     * @param description ルールの説明
+     * @param test 2 つの値が条件に合うか
+     * @param <A> 1 つ目の値の型
+     * @param <B> 2 つ目の値の型
+     * @return この Builder
+     */
+    public <A, B> ValidationSpecBuilder<T> rule(Field<T, A> first, Field<T, B> second, String id, String description,
+            BiPredicate<? super A, ? super B> test) {
+        return add(Rule.rule(first, second, id, description, test));
     }
 
     /**
