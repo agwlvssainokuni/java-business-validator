@@ -38,7 +38,7 @@ repositories {
 }
 
 dependencies {
-    api(rootProject)
+    api(project(":"))
     api(libs.assertj.core)
 
     errorprone(libs.errorprone.core)
