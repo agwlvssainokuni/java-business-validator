@@ -69,7 +69,7 @@ sealed interface Node<T> permits Rule, Node.When, Node.Group, Nested {
                 case Rule<T> rule -> ids.add(rule.id);
                 case When<T> when -> collectIds(when.children(), ids);
                 case Group<T> group -> collectIds(group.children(), ids);
-                case Nested<T, ?> nested -> nested.spec.rules().forEach(rule -> ids.add(rule.id()));
+                case Nested<T, ?> nested -> nested.spec.rules().forEach(rule -> ids.add(nested.ruleId(rule.id())));
             }
         }
     }

@@ -168,7 +168,7 @@ public final class ValidationSpecBuilder<T> {
      * @see #unique(String, String, Function)
      */
     @SafeVarargs
-    @SuppressWarnings({"NullableProblems", "ManualArrayToCollectionCopy", "UseBulkOperation"}) // on(...) と同じ
+    @SuppressWarnings("NullableProblems") // 項目の一覧の受け渡しを IntelliJ が誤検知する（NullAway の JSpecify モードでは問題ない）
     public final ValidationSpecBuilder<T> unique(String id, String description, Field<T, ?> first, Field<T, ?>... rest) {
         Objects.requireNonNull(first, "first");
         // 可変引数の配列をほかのメソッドに渡すと javac が警告する（-Xlint:varargs）ので、1 つずつ写す
@@ -230,6 +230,29 @@ public final class ValidationSpecBuilder<T> {
      * @throws IllegalArgumentException ルールの ID が重なる、または定義に重複のルールがある場合
      */
     public <C> ValidationSpecBuilder<T> include(Field<T, ? extends C> field, ValidationSpec<C> spec) {
+        return includePart(field, spec, null);
+    }
+
+    /**
+     * 項目の値（部分の対象）を、その型の定義で検査する。部分のルールの ID に接頭辞を付ける
+     * （同じ部分の定義を、複数の項目に組み込むため。例：請求先住所と配送先住所）。
+     *
+     * <p>部分のルールの ID は {@code idPrefix + "." + 部分のルールの ID} になる（違反の ID・ルールの説明・ID の重なりの検査のすべて）。
+     * ほかは {@link #include(Field, ValidationSpec)} と同じ。
+     *
+     * @param field 部分の対象を取り出す項目
+     * @param spec 部分の定義
+     * @param idPrefix ID の接頭辞
+     * @param <C> 部分の対象の型
+     * @return この Builder
+     * @throws IllegalArgumentException 接頭辞が空、ルールの ID が重なる、または定義に重複のルールがある場合
+     */
+    public <C> ValidationSpecBuilder<T> include(Field<T, ? extends C> field, ValidationSpec<C> spec, String idPrefix) {
+        return includePart(field, spec, requireIdPrefix(idPrefix));
+    }
+
+    private <C> ValidationSpecBuilder<T> includePart(
+            Field<T, ? extends C> field, ValidationSpec<C> spec, @Nullable String idPrefix) {
         Objects.requireNonNull(field, "field");
         Objects.requireNonNull(spec, "spec");
         for (RuleDescriptor rule : spec.rules()) {
@@ -237,7 +260,7 @@ public final class ValidationSpecBuilder<T> {
                 throw new IllegalArgumentException("項目で組み込む定義に重複のルールがあります: " + rule.id());
             }
         }
-        Nested<T, C> nested = Nested.part(field, spec);
+        Nested<T, C> nested = Nested.part(field, spec, idPrefix);
         return addAll(List.of(nested), nested);
     }
 
@@ -257,10 +280,42 @@ public final class ValidationSpecBuilder<T> {
      * @throws IllegalArgumentException ルールの ID が重なる場合
      */
     public <C> ValidationSpecBuilder<T> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec) {
+        return addEach(field, spec, null);
+    }
+
+    /**
+     * 明細（子の対象の一覧）の各行を、子の定義で検査する。子のルールの ID に接頭辞を付ける
+     * （同じ子の定義を、複数の項目に組み込むため）。
+     *
+     * <p>子のルールの ID は {@code idPrefix + "." + 子のルールの ID} になる（違反の ID・ルールの説明・ID の重なりの検査のすべて）。
+     * ほかは {@link #each(Field, ValidationSpec)} と同じ。
+     *
+     * @param field 明細の一覧を取り出す項目
+     * @param spec 子の定義
+     * @param idPrefix ID の接頭辞
+     * @param <C> 子の対象の型
+     * @return この Builder
+     * @throws IllegalArgumentException 接頭辞が空、またはルールの ID が重なる場合
+     */
+    public <C> ValidationSpecBuilder<T> each(
+            Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec, String idPrefix) {
+        return addEach(field, spec, requireIdPrefix(idPrefix));
+    }
+
+    private <C> ValidationSpecBuilder<T> addEach(
+            Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec, @Nullable String idPrefix) {
         Objects.requireNonNull(field, "field");
         Objects.requireNonNull(spec, "spec");
-        Nested<T, C> nested = Nested.each(field, spec);
+        Nested<T, C> nested = Nested.each(field, spec, idPrefix);
         return addAll(List.of(nested), nested);
+    }
+
+    private static String requireIdPrefix(String idPrefix) {
+        Objects.requireNonNull(idPrefix, "ID の接頭辞");
+        if (idPrefix.isBlank()) {
+            throw new IllegalArgumentException("ID の接頭辞が空です");
+        }
+        return idPrefix;
     }
 
     /**

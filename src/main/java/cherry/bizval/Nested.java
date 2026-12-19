@@ -41,24 +41,33 @@ final class Nested<T, C> implements Node<T> {
     /** 親の対象から子の対象の一覧を取り出す。値がなければ {@code null}。 */
     private final Function<T, @Nullable List<? extends @Nullable C>> children;
     final ValidationSpec<C> spec;
+    /** 子のルールの ID に付ける接頭辞。{@code null} なら付けない。 */
+    private final @Nullable String idPrefix;
 
     private Nested(Field<T, ?> field, boolean indexed, Function<T, @Nullable List<? extends @Nullable C>> children,
-            ValidationSpec<C> spec) {
+            ValidationSpec<C> spec, @Nullable String idPrefix) {
         this.field = field;
         this.indexed = indexed;
         this.children = children;
         this.spec = spec;
+        this.idPrefix = idPrefix;
     }
 
-    static <T, C> Nested<T, C> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec) {
-        return new Nested<>(field, true, field::get, spec);
+    static <T, C> Nested<T, C> each(Field<T, ? extends List<? extends @Nullable C>> field, ValidationSpec<C> spec,
+            @Nullable String idPrefix) {
+        return new Nested<>(field, true, field::get, spec, idPrefix);
     }
 
-    static <T, C> Nested<T, C> part(Field<T, ? extends C> field, ValidationSpec<C> spec) {
+    static <T, C> Nested<T, C> part(Field<T, ? extends C> field, ValidationSpec<C> spec, @Nullable String idPrefix) {
         return new Nested<>(field, false, target -> {
             C value = field.get(target);
             return value == null ? null : Collections.singletonList(value);
-        }, spec);
+        }, spec, idPrefix);
+    }
+
+    /** 子のルールの ID を、この定義の中での ID にする（接頭辞があれば {@code 接頭辞.ID}）。 */
+    String ruleId(String childId) {
+        return idPrefix == null ? childId : idPrefix + "." + childId;
     }
 
     /**
@@ -89,7 +98,7 @@ final class Nested<T, C> implements Node<T> {
                 List<String> fields = v.fields().isEmpty()
                         ? List.of(path)
                         : v.fields().stream().map(name -> path + "." + name).toList();
-                result.add(new Violation(v.ruleId(), fields, v.severity(), position + v.message(), v.value()));
+                result.add(new Violation(ruleId(v.ruleId()), fields, v.severity(), position + v.message(), v.value()));
             }
         }
         return List.copyOf(result);
@@ -104,7 +113,7 @@ final class Nested<T, C> implements Node<T> {
                     : r.fields().stream().map(label -> field.label() + "の" + label).toList();
             List<String> nested = new ArrayList<>(conditions);
             nested.addAll(r.conditions());
-            result.add(new RuleDescriptor(r.id(), r.kind(), fields, nested, r.description(), r.severity()));
+            result.add(new RuleDescriptor(ruleId(r.id()), r.kind(), fields, nested, r.description(), r.severity()));
         }
         return result;
     }
